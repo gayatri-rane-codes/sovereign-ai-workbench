@@ -31,9 +31,22 @@
 | Manage users, roles, and machine assignments | No | No | Yes |
 | View System Health & Sovereignty Status | Yes | Yes | Yes |
 
-*(Document `access_level` hierarchy: `PUBLIC` / `INTERNAL` / `CONFIDENTIAL` / `RESTRICTED` — enforced server-side per role and machine/department assignment; exact access-level mapping will be codified in Phase 1 Day 5 & Phase 3 Day 15.)*
+*(Document `access_level` hierarchy: `PUBLIC` / `INTERNAL` / `CONFIDENTIAL` / `RESTRICTED` — enforced server-side per ADR-008. Proposed authorization matrix below; implementation deferred to Phase 1 Day 5 & Phase 3 Day 15/18.)*
 
-### 3.2 Mandatory Backend Security Controls
+### 3.2 Proposed Multi-Dimensional Document Authorization Matrix (ADR-008)
+
+Document visibility is evaluated in trusted backend SQL/pgvector as a strict conjunction of **role**, **document classification**, **department**, and **machine scope**. **Two users with the same role do not automatically have identical document access** because each user's `department` and assigned `machine_id` scopes differ.
+
+| Document Classification | `VIEWER` | `ENGINEER` | `ADMIN` | Department Scope Rule | Machine Scope Rule |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `PUBLIC` | Yes (scoped) | Yes (scoped) | Yes (all) | Not restricted by department | If `document.machine_id` is set, non-admins must hold that `machine_id` in `UserMachineScope` |
+| `INTERNAL` | Yes (scoped) | Yes (scoped) | Yes (all) | If `document.department` is set, non-admins must match `user.department` | If `document.machine_id` is set, non-admins must hold that `machine_id` in `UserMachineScope` |
+| `CONFIDENTIAL` | No (Denied) | Yes (scoped) | Yes (all) | Non-admins (`ENGINEER`) must match `user.department == document.department` (requires non-null matching department) | If `document.machine_id` is set, `ENGINEER` must hold that `machine_id` in `UserMachineScope`; `ADMIN` unrestricted |
+| `RESTRICTED` | No (Denied) | No (Denied) | Yes (all) | `ADMIN` only | `ADMIN` only |
+
+*Note: All document searches, retrievals, and denials are logged via the immutable `AuditLog`.*
+
+### 3.3 Mandatory Backend Security Controls
 - Passwords hashed with strong adaptive algorithm (`bcrypt` or `argon2`).
 - JWT tokens signed with secret loaded from environment, validated with strict expiration (`exp`) and algorithm checks.
 - Every protected endpoint enforces authentication + RBAC + machine-level isolation in trusted Python code.
@@ -51,6 +64,7 @@
   - Lucide React icons exclusively (no mixed icon packs).
   - No generic AI marketing copy, decorative gradients, or unnecessary animations.
   - No fake buttons, dead links, or placeholder panels presented as live features.
+- **Testing & Repo Hygiene:** Backend tests use `pytest`; proposed frontend testing tools are **Vitest** and **React Testing Library** (ADR-011). Update `.gitignore` with Node.js/Vite exclusions before Phase 3 frontend scaffolding (ADR-012).
 - **Persistent Banners:** `ON-PREMISE INFERENCE` and `READ-ONLY ADVISORY — NO ACTUATOR CONTROL` must remain visible in the console shell.
 
 ## 5. Limit Management, Checkpointing & Resume Protocol
@@ -67,3 +81,4 @@
 - Use Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `docs(scope): ...`, `test(scope): ...`, `chore(scope): ...`).
 - Before every commit/push: review `git status` and `git diff`, scan for secrets or confidential data, run relevant tests, stage intended files explicitly, commit, push to `origin main`, and verify remote state.
 - **Never** force-push, rewrite shared history, commit secrets, or claim a push succeeded without verification.
+- **Git Ownership Safety (ADR-007):** On Windows, if ownership mismatch occurs, configure only the verified exact repository path in `safe.directory` after verifying directory ownership; never configure `safe.directory=*` or disable Git ownership checks globally.

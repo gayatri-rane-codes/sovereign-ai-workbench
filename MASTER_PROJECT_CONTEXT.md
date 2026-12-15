@@ -39,7 +39,7 @@ The workbench combines:
 | **Document Parsing** | `pypdf`, `python-docx`, standard CSV/text/Markdown parsers |
 | **Local AI Runtime** | Ollama (`qwen2.5:3b`, `nomic-embed-text`, modular multimodal provider interface) |
 | **Frontend Console** | React, Vite, Tailwind CSS, Lucide React, Recharts |
-| **Testing & Verification** | `pytest` (unit, API, integration, security), frontend tests |
+| **Testing & Verification** | `pytest` (unit, API, integration, security), frontend tests (proposed: Vitest, React Testing Library) |
 | **Infrastructure** | Docker Compose, database migrations, `.env` configuration, structured logging, health checks |
 
 ## 5. Industrial Assets & Telemetry Simulation Specification
@@ -113,7 +113,7 @@ Every diagnostic report must contain:
 
 - **Authentication:** JWT-based authentication with secure password hashing, token expiration, and strict backend validation.
 - **Roles:** `VIEWER`, `ENGINEER`, `ADMIN`
-- **Enforcement:** Backend RBAC, machine-level isolation (per-user authorized machine scopes), document-level authorization (`access_level` and machine/department scope), immutable audit logging, file upload validation, secret management, and safe error handling.
+- **Enforcement:** Backend RBAC, machine-level isolation (per-user authorized machine scopes), multi-dimensional document-level authorization (`role` classification ceiling, `access_level`, `department`, and `machine_id` scope — ADR-008), immutable audit logging, file upload validation, secret management, and safe error handling.
 - **Trust Boundary:** The LLM never decides user permissions; trusted backend services enforce all authorization before invoking tools or returning retrieved chunks.
 
 ## 9. Frontend Console Modules & Visual Standards

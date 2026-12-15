@@ -18,7 +18,7 @@ Execution adheres strictly to correctness, security, and verification over speed
 
 ### Day 3: Database Schema, Migrations, Asset Models & Telemetry Models
 - Enable `pgvector` extension in initial Alembic migration.
-- Implement core ORM models: `User`, `UserMachineScope`, `Asset`, `TelemetryReading`, `Alert`, `MachineEvent`, `ErrorLog`, `MaintenanceRecord`, `AuditLog`.
+- Implement core ORM models: `User` (including `department` attribute per ADR-008), `UserMachineScope`, `Asset`, `TelemetryReading`, `Alert`, `MachineEvent`, `ErrorLog`, `MaintenanceRecord`, `AuditLog`.
 - Seed the five standard assets (`CNC-001`, `CNC-002`, `PRESS-001`, `PUMP-001`, `MOTOR-001`) with consistent identifiers and baseline metadata.
 
 ### Day 4: JWT Authentication, Password Security & User Management
@@ -49,7 +49,7 @@ Execution adheres strictly to correctness, security, and verification over speed
 ### Day 8: Ollama Integration & Model Provider Architecture
 - Define abstract provider interfaces (`TextGenerationProvider`, `EmbeddingProvider`, and future `MultimodalVisionProvider` / `OCRProvider`).
 - Implement `OllamaProvider` via `httpx` with configurable local base URL, timeouts, and structured error handling.
-- Verify local connectivity with `qwen2.5:3b`.
+- Verify local connectivity with `qwen2.5:3b` and experimentally evaluate its native tool-calling vs. structured JSON output reliability (ADR-010).
 
 ### Day 9: Model Router, Embeddings & Health Management
 - Implement task-aware `ModelRouter` supporting `diagnostic_reasoning`, `report_synthesis`, and `embedding` (`nomic-embed-text`).
@@ -92,7 +92,7 @@ Execution adheres strictly to correctness, security, and verification over speed
 ## Phase 3 — RAG & Application Integration (Days 15–21)
 
 ### Day 15: Knowledge Base Architecture & Upload APIs
-- Implement `Document` and `DocumentChunk` (`pgvector`) ORM models and Alembic migrations.
+- Implement `Document` and `DocumentChunk` (`pgvector`) ORM models and Alembic migrations (after experimentally verifying `nomic-embed-text` output vector dimensions against local Ollama per ADR-009).
 - Build upload API supporting `PDF`, `DOCX`, `TXT`, `MD`, `CSV` with file extension, MIME/signature, size, and metadata validation (`machine_id`, `machine_type`, `department`, `version`, `access_level`).
 - Enforce role restrictions on upload, re-index, and delete.
 
@@ -116,7 +116,8 @@ Execution adheres strictly to correctness, security, and verification over speed
 - Enforce strict separation between measured facts, retrieved evidence, and hypotheses.
 
 ### Day 20: Frontend Authentication, Dashboard & Asset Diagnostics
-- Scaffold React + Vite + Tailwind CSS + Lucide React + Recharts frontend with industrial console theme (`#0B0F19`, `#111827`, `#1E293B`, `JetBrains Mono`).
+- Update `.gitignore` with Node.js/Vite/frontend exclusions prior to scaffolding (ADR-012).
+- Scaffold React + Vite + Tailwind CSS + Lucide React + Recharts frontend with industrial console theme (`#0B0F19`, `#111827`, `#1E293B`, `JetBrains Mono`) and Vitest + React Testing Library test setup (ADR-011).
 - Implement persistent `ON-PREMISE INFERENCE` and `READ-ONLY ADVISORY — NO ACTUATOR CONTROL` indicators.
 - Build Modules 1–6: Authentication, Asset Overview Dashboard, Asset Diagnostic Details, Live Telemetry, Historical Charts, Alerts and Events.
 
@@ -130,7 +131,7 @@ Execution adheres strictly to correctness, security, and verification over speed
 
 ### Day 22: Frontend Refinement & Responsive Design
 - Audit all 15 frontend modules for strict UI compliance (zero emojis, Lucide icons only, no fake buttons, responsive layout, clean monospace telemetry formatting, clear simulated-data badges).
-- Add frontend unit/component tests.
+- Add frontend unit/component tests using Vitest and React Testing Library (ADR-011).
 
 ### Day 23: RBAC & Machine Isolation Testing
 - Comprehensive security test suite across API endpoints, telemetry, fault injection, diagnostic agent tools, RAG retrieval, and audit logs for `VIEWER`, `ENGINEER`, and `ADMIN`.

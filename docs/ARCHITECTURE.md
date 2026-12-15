@@ -55,8 +55,8 @@ The Sovereign AI Workbench is a modular, locally hosted, read-only industrial di
 ### 2.1 Identity, Authentication, and Authorization
 - **JWT Authentication:** Stateless signed access tokens with configurable expiration, password hashing using strong adaptive hashing (`bcrypt` / `argon2` via standard Python security libraries), and explicit backend token verification on every protected route.
 - **Role-Based Access Control (RBAC):** Three roles — `VIEWER`, `ENGINEER`, `ADMIN`.
-- **Machine-Level Isolation:** Every non-admin user has an explicit list of authorized `machine_id` assignments. Requests targeting an unassigned `machine_id` are denied at the backend (`403 Forbidden`) and logged to the audit trail.
-- **Document-Level Authorization:** Knowledge documents carry `access_level`, `department`, and optional `machine_id` metadata. Retrieval queries apply authorization filters in SQL/pgvector before chunks are returned to either the user or the agent.
+- **Machine-Level Isolation:** Every non-admin user has an explicit list of authorized `machine_id` assignments (`UserMachineScope`) and a `department` assignment on `User`. Requests targeting an unassigned `machine_id` are denied at the backend (`403 Forbidden`) and logged to the audit trail.
+- **Document-Level Authorization:** Knowledge documents carry `access_level` (`PUBLIC`, `INTERNAL`, `CONFIDENTIAL`, `RESTRICTED`), `department`, and optional `machine_id` metadata. Per ADR-008, retrieval queries enforce a conjunction of role classification ceiling (`VIEWER`: up to `INTERNAL`; `ENGINEER`: up to `CONFIDENTIAL`; `ADMIN`: all), matching `department`, and authorized `machine_id` scope in SQL/pgvector before chunks are returned to either the user or the agent (so two users with the same role do not share identical access across differing departments or machines).
 - **Immutable Audit Trail:** Security-relevant events (login attempts, access denials, fault injections, document uploads/deletions, diagnostic runs, tool invocations) are written to an append-only audit log table (no update/delete APIs exposed).
 
 ### 2.2 Industrial Telemetry Simulator
@@ -96,7 +96,8 @@ The Sovereign AI Workbench is a modular, locally hosted, read-only industrial di
   - **Prompt-Injection Defense:** Retrieved RAG chunks, error logs, and maintenance notes are wrapped as untrusted data blocks, scanned/stripped for instruction-override patterns, and prevented from triggering unapproved tools.
   - **Timeouts & Iteration Caps:** Per-tool timeout, per-LLM-call timeout, and strict 5-iteration hard limit.
   - **Safe Execution Trace:** Records tool name, sanitized parameters, status (`SUCCESS`/`DENIED`/`ERROR`/`TIMEOUT`), duration in ms, and factual result summary. Private chain-of-thought is never returned to the client.
-- **Grounded Diagnostic Synthesis:** Produces a structured report containing Observed Telemetry, Exact Sensor Readings, Document Evidence & Citations, Root Cause Hypotheses, Recommended Physical Checks, Confidence (`HIGH`/`MEDIUM`/`LOW`), and Data Limitations.
+- **Grounded Diagnostic Synthesis:** Produces a structured 7-section report (ADR-005) containing: (1) Observed Telemetry, (2) Exact Sensor Readings, (3) Document Evidence and Citations, (4) Root Cause Hypotheses, (5) Recommended Physical Checks, (6) Confidence (`HIGH`/`MEDIUM`/`LOW`), and (7) Data Limitations.
+- **Tool-Calling Strategy Verification (ADR-010):** The selected local model's (`qwen2.5:3b`) native tool-calling and structured-output capabilities via Ollama will be experimentally verified in Phase 2 before finalizing the ReAct planner protocol.
 
 ### 2.5 Local RAG Pipeline
 - **Ingestion Flow:**
@@ -105,7 +106,7 @@ The Sovereign AI Workbench is a modular, locally hosted, read-only industrial di
   3. Update document state (`UPLOADED` -> `INDEXING`).
   4. Extract text locally (`pypdf` with page numbers preserved, `python-docx`, UTF-8 text/MD/CSV readers).
   5. Split into configurable overlapping chunks retaining `page_number` and source metadata (`machine_id`, `machine_type`, `department`, `version`, `access_level`, `filename`).
-  6. Generate embeddings locally via `nomic-embed-text`.
+  6. Generate embeddings locally via `nomic-embed-text` (the exact output vector dimension must be experimentally verified against the live local model before fixing the `pgvector` column dimension in migrations, per ADR-009).
   7. Persist chunks and vectors in PostgreSQL `pgvector`; transition status to `INDEXED` (or `FAILED` with safe error reason).
 - **Retrieval Flow:**
   - Embed query locally -> filter by user `access_level`, authorized `machine_id`s, and optional metadata filters -> cosine similarity search in `pgvector` -> return chunks with document title, version, filename, and page number citations.
@@ -123,7 +124,7 @@ sovereign-ai-workbench/
 ├── WORK_LOG.md
 ├── NEXT_ACTIONS.md
 ├── README.md
-├── .gitignore
+├── .gitignore                       # Python exclusions now; add Node/Vite exclusions pre-Phase 3 (ADR-012)
 ├── docker-compose.yml               # Planned (Phase 1)
 ├── .env.example                     # Planned (Phase 1)
 ├── docs/
@@ -158,7 +159,7 @@ sovereign-ai-workbench/
     │   ├── services/
     │   ├── context/
     │   └── styles/
-    └── package.json
+    └── package.json                   # Frontend unit/component tests: Vitest + React Testing Library (ADR-011)
 ```
 
 ## 4. Trust Boundaries & Data Flow Security

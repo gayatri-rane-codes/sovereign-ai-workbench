@@ -4,6 +4,8 @@ Save each daily report as `docs/progress/DAY-XX-REPORT.md` (zero-padded `01` thr
 Status tags must strictly use: `COMPLETED`, `PARTIALLY COMPLETED`, `INCOMPLETE`, or `BLOCKED`.
 Never fabricate command outputs, test counts, or commit/push status.
 
+This reconciled template preserves every section from the original 20-section template AND every item from the 21-item daily reporting specification (ADR-006).
+
 ---
 
 ```markdown
@@ -14,66 +16,78 @@ Never fabricate command outputs, test counts, or commit/push status.
 - **Day:** Day <XX> of 30
 - **Overall Day Status:** COMPLETED | PARTIALLY COMPLETED | INCOMPLETE | BLOCKED
 
-## 1. Day and Phase
+## 1. Phase and Day
 <Phase, day number, and milestone context.>
 
 ## 2. Objectives
 - <Objective 1>
 - <Objective 2>
 
-## 3. Completed Tasks
+## 3. Tasks Attempted
+- <Task 1 attempted during the day>
+
+## 4. Tasks Completed
 - [x] <Task completed and verified>
 
-## 4. Detailed Implementation Summary
+## 5. Tasks Incomplete
+- [ ] <Any unfinished task with reason, or "None">
+
+## 6. Detailed Implementation Summary
 <Concise technical summary of modules, endpoints, schemas, or UI components built.>
 
-## 5. Files Created
-- `<relative/path>`
+## 7. Files Created
+- `<relative/path>` (or "None")
 
-## 6. Files Modified
-- `<relative/path>`
+## 8. Files Modified
+- `<relative/path>` (or "None")
 
-## 7. Files Deleted
+## 9. Files Deleted
 - None (or list deleted paths)
 
-## 8. Architecture Decisions
+## 10. Architecture Decisions
 - <Reference ADR-XXX in `docs/DECISIONS.md` or note "None">
 
-## 9. Dependencies Added or Removed
+## 11. Dependencies Added or Removed
 - Added: <package@version or "None">
 - Removed: <package or "None">
 
-## 10. Commands Executed
+## 12. Commands Executed
 - `<exact command>` — <outcome>
 
-## 11. Tests Executed
+## 13. Tests Performed
 - `<test suite / command>`
 
-## 12. Actual Pass/Fail Results
+## 14. Test Results (Actual Pass/Fail)
 - <Exact counts observed: X passed, Y failed, Z skipped — or "Not run (reason)">
 
-## 13. Security Checks
+## 15. Security Verification
 - <RBAC, machine isolation, secrets scan, input validation, or prompt-injection checks performed>
 
-## 14. Bugs and Resolutions
-- <Issue observed and how it was resolved, or "None">
+## 16. Bugs Discovered
+- <Bug observed during implementation or testing, or "None">
 
-## 15. Known Limitations
+## 17. Bugs Fixed
+- <Resolution applied and verified for each discovered bug, or "None">
+
+## 18. Known Limitations
 - <Honest limitations or unimplemented capabilities>
 
-## 16. Incomplete Work
-- <Any unfinished tasks with status `INCOMPLETE` / `PARTIALLY COMPLETED` / `BLOCKED`, or "None">
+## 19. Outstanding Blockers
+- <Unresolved external/environment/dependency blockers, or "None">
 
-## 17. Git Commit Hash
+## 20. Git Commit Hash
 - `<full 40-char SHA>` (`<commit message>`)
 
-## 18. Git Push Verification
+## 21. Git Push Verification
 - `<Verified push to origin/main / Not pushed (reason)>`
 
-## 19. Final Repository State
+## 22. Final Repository State
 - Branch: `main`
 - Working tree: clean / dirty (<details>)
 
-## 20. Next Day's Recommended Actions
+## 23. Remaining Tasks
+- <Pending tasks carrying forward from `NEXT_ACTIONS.md` or within the current phase>
+
+## 24. Exact Next-Day Starting Point
 - <Exact first step for Day XX+1>
 ```

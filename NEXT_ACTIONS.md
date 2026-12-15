@@ -11,6 +11,8 @@ Ordered backlog of upcoming engineering tasks. Only tasks verified complete shou
 | INIT-05 | Update `README.md` and verify cross-document consistency, zero forbidden terms, and zero secrets | High | Stage 4 files | Professional `README.md` consistent with architecture & rules; grep checks pass | DONE |
 | INIT-06 | Stage, commit, and push initialization documentation to `origin/main` | High | INIT-05 | Commit created on `main`, pushed to GitHub, remote SHA verified | DONE |
 | INIT-07 | Create `docs/progress/INITIALIZATION-REPORT.md` and update final commit reference | High | INIT-06 | Complete initialization report saved on disk; stop before Day 1 | DONE |
+| INIT-08 | Complete project onboarding/context recovery (`PROJECT-CONTEXT-RECOVERY-REPORT.md`) | High | INIT-07 | Repository & all docs inspected; Sections A–H report saved | DONE |
+| INIT-09 | Reconcile approved ADRs (`ADR-005`–`ADR-012`), doc authorization matrix, reporting template, and state files | High | INIT-08 + Review | Reconciled docs validated, committed, pushed to `origin/main`, and `PROJECT-RECONCILIATION-REPORT.md` saved | IN_PROGRESS |
 
 ---
 
