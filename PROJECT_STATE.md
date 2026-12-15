@@ -67,8 +67,8 @@
 
 ## Git State
 
-- **Last Successful Git Commit:** `4319317d2a1440e9e54b6570bd29878d1b83cded` (`docs(progress): add initialization report and finalize init state`)
-- **Last Successful Git Push:** `origin/main` verified at `4319317d2a1440e9e54b6570bd29878d1b83cded` (to be updated upon reconciliation commit & push)
+- **Last Successful Git Commit:** `27edcff5f682f616a85f0b4ec6907345ae5a944c` (`docs(architecture): reconcile project decisions and specifications`)
+- **Last Successful Git Push:** `origin/main` verified at `27edcff5f682f616a85f0b4ec6907345ae5a944c` (plus follow-up commit for `PROJECT-RECONCILIATION-REPORT.md` and final state sync)
 
 ## Exact Next Action
 
