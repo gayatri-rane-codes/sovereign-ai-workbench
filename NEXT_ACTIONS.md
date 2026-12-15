@@ -9,8 +9,8 @@ Ordered backlog of upcoming engineering tasks. Only tasks verified complete shou
 | Task ID | Description | Priority | Dependencies | Completion Criteria | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | INIT-05 | Update `README.md` and verify cross-document consistency, zero forbidden terms, and zero secrets | High | Stage 4 files | Professional `README.md` consistent with architecture & rules; grep checks pass | DONE |
-| INIT-06 | Stage, commit, and push initialization documentation to `origin/main` | High | INIT-05 | Commit created on `main`, pushed to GitHub, remote SHA verified | PENDING |
-| INIT-07 | Create `docs/progress/INITIALIZATION-REPORT.md` and update final commit reference | High | INIT-06 | Complete initialization report saved on disk; stop before Day 1 | PENDING |
+| INIT-06 | Stage, commit, and push initialization documentation to `origin/main` | High | INIT-05 | Commit created on `main`, pushed to GitHub, remote SHA verified | DONE |
+| INIT-07 | Create `docs/progress/INITIALIZATION-REPORT.md` and update final commit reference | High | INIT-06 | Complete initialization report saved on disk; stop before Day 1 | DONE |
 
 ---
 

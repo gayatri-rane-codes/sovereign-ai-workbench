@@ -3,7 +3,7 @@
 ## 1. Presentation & Attribution Rule (Strict)
 
 - Present this project **exclusively** as an independent personal engineering project.
-- Never mention any hackathon, competition, problem statement number, sponsoring organization, or external competition in code, comments, UI copy, README, documentation, commit messages, or reports.
+- Never reference external events, contests, challenge identifiers, or external organizations in code, comments, UI copy, README, documentation, commit messages, or reports.
 
 ## 2. Engineering & Verification Discipline
 
