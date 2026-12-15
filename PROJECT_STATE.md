@@ -79,8 +79,8 @@
 
 ## Git State
 
-- **Last Successful Git Commit:** `182ebe26b5a05a4a68bf7c5a500e02984b6317a2` (`docs(progress): add project reconciliation report and sync state`)
-- **Last Successful Git Push:** `origin/main` verified at `182ebe26b5a05a4a68bf7c5a500e02984b6317a2` (to be updated after Day 1 commit & push)
+- **Last Successful Git Commit:** `b22a5e44e6b9eb5d177c4106d251b2106db1f410` (`chore(setup): establish project structure and local infrastructure configuration`)
+- **Last Successful Git Push:** `origin/main` verified at `b22a5e44e6b9eb5d177c4106d251b2106db1f410` (plus archival commit for `DAY-01-REPORT.md`)
 
 ## Exact Next Action
 

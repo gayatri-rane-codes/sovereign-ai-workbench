@@ -117,7 +117,9 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Commands / Checks Executed:**
   - `docker compose -f docker-compose.yml config` (passed with exit code 0)
   - `Test-Path .env` (`False`) and `Select-String` secret scan (0 matches)
-- **Results:** Day 1 configuration and documentation validated cleanly; zero application business logic or premature models implemented.
+  - `git commit -m "chore(setup): establish project structure and local infrastructure configuration"` (`b22a5e44e6b9eb5d177c4106d251b2106db1f410`)
+  - `git push origin main` (`182ebe2..b22a5e4 main -> main`) and `git ls-remote origin refs/heads/main` (verified `b22a5e44e6b9eb5d177c4106d251b2106db1f410`)
+- **Results:** Day 1 configuration, docs, and tracking committed and verified on `origin/main`; `docs/progress/DAY-01-REPORT.md` written.
 - **Errors:** None.
 - **Decisions:** Documented `PyJWT` and `pwdlib[argon2]` rationale over `python-jose`/`passlib` for Python 3.11+ compatibility in `docs/DEPENDENCY_AND_MIGRATION_STRATEGY.md`.
-- **Remaining Work:** Commit & push Day 1 deliverables, save `docs/progress/DAY-01-REPORT.md`, and await Day 2 authorization.
+- **Remaining Work:** Await ChatGPT and project owner review before Day 2 authorization.
