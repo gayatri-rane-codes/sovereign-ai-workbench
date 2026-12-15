@@ -1,0 +1,36 @@
+# NEXT_ACTIONS.md
+
+Ordered backlog of upcoming engineering tasks. Only tasks verified complete should be marked `DONE`.
+
+---
+
+## Immediate Initialization Closure (Current Session)
+
+| Task ID | Description | Priority | Dependencies | Completion Criteria | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| INIT-05 | Update `README.md` and verify cross-document consistency, zero forbidden terms, and zero secrets | High | Stage 4 files | Professional `README.md` consistent with architecture & rules; grep checks pass | DONE |
+| INIT-06 | Stage, commit, and push initialization documentation to `origin/main` | High | INIT-05 | Commit created on `main`, pushed to GitHub, remote SHA verified | PENDING |
+| INIT-07 | Create `docs/progress/INITIALIZATION-REPORT.md` and update final commit reference | High | INIT-06 | Complete initialization report saved on disk; stop before Day 1 | PENDING |
+
+---
+
+## Phase 1 — Foundation (Awaiting Project Owner Approval)
+
+| Task ID | Description | Priority | Dependencies | Completion Criteria | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| P1-D1 | Verify local toolchain (Python 3.11+, Docker, Postgres/pgvector, Ollama), finalize repo layout, create `.env.example` and `docker-compose.yml` | High | INIT-07 + Owner Approval | Toolchain report recorded, Compose validates cleanly, `DAY-01-REPORT.md` written & pushed | PENDING |
+| P1-D2 | Scaffold FastAPI backend, Pydantic v2 settings, structured logging, SQLAlchemy DB connection, `/health` endpoint, `pytest` setup | High | P1-D1 | FastAPI boots locally, DB health check passes, initial pytest passes, `DAY-02-REPORT.md` pushed | PENDING |
+| P1-D3 | Create Alembic migrations, `pgvector` extension, core ORM models, and deterministic asset seeds (`CNC-001`..`MOTOR-001`) | High | P1-D2 | Migrations apply cleanly on empty DB; 5 assets seeded idempotently; tests pass | PENDING |
+| P1-D4 | Implement password hashing, JWT auth (`/auth/login`, `/auth/me`), and admin user/machine-scope management | High | P1-D3 | Auth & token expiration/tamper tests pass | PENDING |
+| P1-D5 | Implement RBAC (`VIEWER`/`ENGINEER`/`ADMIN`), machine-level isolation, and immutable `AuditLog` foundation | High | P1-D4 | Security tests verify cross-machine denial and audit recording | PENDING |
+| P1-D6 | Implement deterministic telemetry simulator (5 assets, 5 sensors, 6 fault scenarios), fault injection API, and telemetry query APIs | High | P1-D5 | All readings tagged simulated; fault injection restricted to authorized roles; tests pass | PENDING |
+| P1-D7 | Phase 1 integration tests, clean DB migration check, and Phase 1 review | High | P1-D6 | Full Phase 1 `pytest` suite passes without skipped/relaxed assertions | PENDING |
+
+---
+
+## Future Phases (High-Level Queued Milestones)
+
+- **Phase 2 (Days 8–14):** Ollama integration (`qwen2.5:3b`, `nomic-embed-text`), `ModelRouter`, 9-tool read-only registry, ReAct planner (`MAX_ITERATIONS = 5`), RBAC tool locking, prompt-injection defense, security tests.
+- **Phase 3 (Days 15–21):** Local RAG pipeline (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`), SHA-256 deduplication, `pgvector` storage, permission-aware retrieval + citations, grounded 7-section diagnostic synthesis, and 15-module React/Vite/Tailwind industrial console.
+- **Phase 4 (Days 22–28):** Frontend polish, comprehensive RBAC/isolation & adversarial prompt-injection tests, RAG grounding evaluation, offline/no-egress verification, integration bugfixing, deployment documentation.
+- **Final Days (Days 29–30):** Full regression & security audit, release commit/push verification, `DAY-30-REPORT.md`.
