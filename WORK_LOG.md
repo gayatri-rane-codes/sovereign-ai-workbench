@@ -91,3 +91,33 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** None.
 - **Decisions:** Recorded `ADR-005` through `ADR-012` in `docs/DECISIONS.md`.
 - **Remaining Work:** Await ChatGPT and project owner review before Phase 1 Day 1 execution.
+
+---
+
+## 2026-12-15 — Session 3: Phase 1 — Day 1 Execution
+
+### Entry 1 — State Recovery & Host Environment Audit
+- **Task Attempted:** Recover project state from `182ebe26b5a05a4a68bf7c5a500e02984b6317a2`, verify Git & remote state, and audit host programming tools, Docker/PostgreSQL, Ollama/models (without downloading), and hardware specs.
+- **Changes Made:** Created `docs/ENVIRONMENT_AUDIT.md`.
+- **Commands / Checks Executed:**
+  - `git rev-parse --show-toplevel`, `git branch --show-current`, `git remote -v`, `git rev-parse HEAD`, `git ls-remote origin refs/heads/main`
+  - `python --version` (`3.11.9`), `pip --version` (`26.3`), `node --version` (`v24.19.0`), `npm --version` (`11.17.0`), `git --version` (`2.56.1.windows.1`)
+  - `docker --version` (`29.7.2`), `docker compose version` (`v5.5.1`), `docker info` (daemon not running)
+  - `psql --version` / port `5432` check (no native PostgreSQL)
+  - `ollama --version` (`0.40.22`), `ollama list` (`qwen2.5:3b` and `nomic-embed-text:latest` present), `Invoke-WebRequest http://127.0.0.1:11434/api/tags` (`200 OK`)
+  - Hardware queries (`Win32_OperatingSystem`, `Win32_Processor`, `Get-PSDrive`, `nvidia-smi`: Windows 11, i5-11400H 6C/12T, 15.73 GB RAM, RTX 3050 4096 MiB, `C:\` 4.94 GB free, `E:\` 121.49 GB free).
+- **Results:** Toolchain & Ollama/models verified; Docker Desktop daemon stopped and `C:\` low free space recorded as Day 2/3 prerequisites.
+- **Errors:** Docker daemon unavailable (`npipe:////./pipe/dockerDesktopLinuxEngine` not found).
+- **Decisions:** None beyond existing ADRs.
+- **Remaining Work:** Day 1 Objectives B–E and daily report.
+
+### Entry 2 — Repository Structure, `.env.example`, `docker-compose.yml`, and Dependency/Alembic Strategy
+- **Task Attempted:** Finalize foundational repository structure, create `.env.example`, `docker-compose.yml`, PostgreSQL init SQL, backend `requirements*.txt`, and complete Day 1 documentation (`PROJECT_STRUCTURE.md`, `SETUP_GUIDE.md`, `DEPENDENCY_AND_MIGRATION_STRATEGY.md`, `DAY-01-REPORT.md`).
+- **Changes Made:** Created `.env.example`, `docker-compose.yml`, `infrastructure/postgres/01-enable-pgvector.sql`, `backend/requirements.txt`, `backend/requirements-dev.txt`, `docs/PROJECT_STRUCTURE.md`, `docs/SETUP_GUIDE.md`, `docs/DEPENDENCY_AND_MIGRATION_STRATEGY.md`.
+- **Commands / Checks Executed:**
+  - `docker compose -f docker-compose.yml config` (passed with exit code 0)
+  - `Test-Path .env` (`False`) and `Select-String` secret scan (0 matches)
+- **Results:** Day 1 configuration and documentation validated cleanly; zero application business logic or premature models implemented.
+- **Errors:** None.
+- **Decisions:** Documented `PyJWT` and `pwdlib[argon2]` rationale over `python-jose`/`passlib` for Python 3.11+ compatibility in `docs/DEPENDENCY_AND_MIGRATION_STRATEGY.md`.
+- **Remaining Work:** Commit & push Day 1 deliverables, save `docs/progress/DAY-01-REPORT.md`, and await Day 2 authorization.

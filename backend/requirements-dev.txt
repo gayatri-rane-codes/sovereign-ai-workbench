@@ -1,0 +1,9 @@
+# Sovereign AI Workbench — Backend Development & Testing Dependencies
+-r requirements.txt
+
+# Testing framework & async support (httpx in requirements.txt supports FastAPI TestClient/AsyncClient)
+pytest>=8.3.0,<9.0.0
+pytest-asyncio>=0.24.0,<1.0.0
+
+# Static linting & formatting
+ruff>=0.7.0,<1.0.0
