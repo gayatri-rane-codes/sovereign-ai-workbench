@@ -55,7 +55,7 @@
 - `backend/tests/test_config.py`
 - `backend/tests/test_health.py`
 - `backend/tests/test_logging.py`
-- `docs/progress/DAY-02-REPORT.md` (created after Day 2 code commit)
+- `docs/progress/DAY-02-REPORT.md`
 
 ### Files Modified (Day 2)
 - `PROJECT_STATE.md`
@@ -81,8 +81,8 @@
 
 ## Git State
 
-- **Last Successful Git Commit (Prior to Day 2 Commit):** `ec8cf9b5b03ccfee57d0dd7c0573b5e1db67c91a` (`docs(progress): add Day 01 report and sync repository state`)
-- **Last Successful Git Push:** `origin/main` at `ec8cf9b5b03ccfee57d0dd7c0573b5e1db67c91a`
+- **Last Successful Git Commit:** `9d16fe808eb2c963c2fd879f5a82c80d8725275a` (`feat(backend): scaffold FastAPI app, config, logging, health endpoints, and tests`)
+- **Last Successful Git Push:** `origin/main` verified at `9d16fe808eb2c963c2fd879f5a82c80d8725275a` (plus follow-up archival commit for `docs/progress/DAY-02-REPORT.md`)
 
 ## Exact Next Action
 
