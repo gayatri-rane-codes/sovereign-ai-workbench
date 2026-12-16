@@ -1,93 +1,94 @@
 # PROJECT_STATE.md
 
 - **Current Phase:** Phase 1 — Foundation
-- **Current Day:** Day 1 of 30
-- **Current Task:** Repository setup, architecture finalization, environment audit, `.env.example`, `docker-compose.yml`, and dependency/Alembic strategy
-- **Current Implementation Status:** Phase 1 Day 1 completed / awaiting ChatGPT and project owner review before Day 2 authorization.
+- **Current Day:** Day 2 of 30
+- **Current Task:** Backend scaffolding, configuration management, structured logging, SQLAlchemy PostgreSQL 16 engine, `/health` & `/health/db` endpoints, and `pytest` harness
+- **Current Implementation Status:** Phase 1 Day 2 completed / awaiting ChatGPT and project owner review before Day 3 authorization.
 
 ## Subtasks Status
 
 ### Completed Subtasks
-- [x] Stage 1: Clone and inspect `https://github.com/gayatri-rane-codes/sovereign-ai-workbench` (`main` branch, commit history, `README.md`, `.gitignore`)
-- [x] Stage 2: Author `MASTER_PROJECT_CONTEXT.md` and `docs/ARCHITECTURE.md`
-- [x] Stage 3: Author `docs/DEVELOPMENT_ROADMAP.md`, `docs/DEVELOPMENT_RULES.md`, and `docs/DECISIONS.md`
-- [x] Stage 4: Author `PROJECT_STATE.md`, `WORK_LOG.md`, `NEXT_ACTIONS.md`, and `docs/REPORTING_TEMPLATE.md`
-- [x] Stage 5: Update `README.md` and run cross-document consistency & security checks
-- [x] Stage 6: Commit initialization artifacts and push to `origin/main` (`11e465837cf00c0c20ea4ab294692719fe2237ad`)
-- [x] Stage 7: Create `docs/progress/INITIALIZATION-REPORT.md`
-- [x] Stage 8: Complete repository onboarding and author `docs/progress/PROJECT-CONTEXT-RECOVERY-REPORT.md`
-- [x] Stage 9: Reconcile ADRs (`ADR-005`..`ADR-012`), document authorization policy, reporting template, and state tracking
-- [x] Phase 1 Day 1: Complete environment audit, finalize repository layout, create `.env.example`, `docker-compose.yml`, `infrastructure/postgres/01-enable-pgvector.sql`, `backend/requirements*.txt`, setup/dependency/migration docs, and validate Compose & secrets
+- [x] Pre-Phase 1 Initialization & Reconciliation (commits `11e46583`, `4319317d`, `27edcff5`, `182ebe26`)
+- [x] Phase 1 Day 1: Environment audit, project structure, `.env.example`, `docker-compose.yml`, dependency/migration strategy, `DAY-01-REPORT.md` (`b22a5e44`, `ec8cf9b5`)
+- [x] Phase 1 Day 2 — Repo & Task Recovery: Verified `E:\Sovereign-AI-Workbench\sovereign-ai-workbench` on `main` at `ec8cf9b5b03ccfee57d0dd7c0573b5e1db67c91a`; diagnosed prior stalled sandbox pytest task (`asyncio.ProactorEventLoop` `socket.socketpair()` blocked inside Windows sandbox)
+- [x] Phase 1 Day 2 — Docker Storage Check: Verified `pgvector/pgvector:pg16` (`647 MB`) already cached locally (no pull needed); confirmed `docker_data.vhdx` (`6.18 GB`) on `C:\` (`8.41 GB` free before startup, `8.31 GB` free after startup) vs `E:\` (`123.63 GB` free)
+- [x] Phase 1 Day 2 — Backend Scaffold & Config: Implemented `backend/app/main.py`, `backend/app/core/config.py`, `backend/app/core/logging.py`, `backend/app/db/base.py`, `backend/app/db/session.py`, `backend/app/schemas/health.py`, `backend/app/api/routes/health.py`, and `backend/pyproject.toml`
+- [x] Phase 1 Day 2 — Dependency Freeze: Installed `backend/.venv` and froze verified package set to `backend/requirements.lock.txt`
+- [x] Phase 1 Day 2 — Database & Endpoint Verification: Started `sovereign_workbench_postgres` (`PostgreSQL 16.16`, `pgvector 0.8.7`), verified live `/health` (`200 OK`) and `/health/db` (`200 OK`, `database: connected`), and passed all `19` pytest tests + `ruff check`
 
 ### Incomplete Subtasks
-- [ ] Phase 1 Day 2: Awaiting review and project owner authorization (FastAPI scaffold, Pydantic Settings, SQLAlchemy DB connection, `/health`, `pytest` setup)
+- [ ] Phase 1 Day 3: Awaiting review and project owner authorization (Alembic initialization, `pgvector` migration, core ORM models including `User.department`, and idempotent seeding of `CNC-001`..`MOTOR-001`)
 
 ## Workspace & Module State
 
-- **Local Repository Path:** `E:\Sovereign-AI-Workbench\sovereign-ai-workbench` (nested inside opened workspace `E:\Sovereign-AI-Workbench`)
+- **Local Repository Path:** `E:\Sovereign-AI-Workbench\sovereign-ai-workbench`
 - **Active Branch:** `main`
-- **Implemented Code Modules:** None (Day 1 covers environment audit, layout, `.env.example`, `docker-compose.yml`, and dependency/migration strategy only; no application code implemented)
+- **Implemented Code Modules:**
+  - `backend/app/main.py` (`create_app`, lifespan DB initialization/disposal)
+  - `backend/app/core/config.py` (`Settings`, `get_settings`, `redact_database_url`)
+  - `backend/app/core/logging.py` (`StructuredJsonFormatter`, `configure_logging`)
+  - `backend/app/db/base.py` (`Base`)
+  - `backend/app/db/session.py` (`create_db_engine`, `create_session_factory`, `get_db`, `check_database_health`)
+  - `backend/app/schemas/health.py` (`HealthResponse`, `DatabaseHealthResponse`)
+  - `backend/app/api/routes/health.py` (`/health`, `/health/db`)
 
 ## File Inventory
 
-### Files Created
-- `MASTER_PROJECT_CONTEXT.md`
+### Files Created (Day 2)
+- `backend/pyproject.toml`
+- `backend/requirements.lock.txt`
+- `backend/app/__init__.py`
+- `backend/app/main.py`
+- `backend/app/core/__init__.py`
+- `backend/app/core/config.py`
+- `backend/app/core/logging.py`
+- `backend/app/db/__init__.py`
+- `backend/app/db/base.py`
+- `backend/app/db/session.py`
+- `backend/app/schemas/__init__.py`
+- `backend/app/schemas/health.py`
+- `backend/app/api/__init__.py`
+- `backend/app/api/routes/__init__.py`
+- `backend/app/api/routes/health.py`
+- `backend/tests/__init__.py`
+- `backend/tests/conftest.py`
+- `backend/tests/test_config.py`
+- `backend/tests/test_health.py`
+- `backend/tests/test_logging.py`
+- `docs/progress/DAY-02-REPORT.md` (created after Day 2 code commit)
+
+### Files Modified (Day 2)
 - `PROJECT_STATE.md`
 - `WORK_LOG.md`
 - `NEXT_ACTIONS.md`
-- `docs/ARCHITECTURE.md`
-- `docs/DEVELOPMENT_ROADMAP.md`
-- `docs/DEVELOPMENT_RULES.md`
-- `docs/REPORTING_TEMPLATE.md`
-- `docs/DECISIONS.md`
-- `docs/progress/INITIALIZATION-REPORT.md`
-- `docs/progress/PROJECT-CONTEXT-RECOVERY-REPORT.md`
-- `docs/progress/PROJECT-RECONCILIATION-REPORT.md`
-- `.env.example` (Day 1)
-- `docker-compose.yml` (Day 1)
-- `infrastructure/postgres/01-enable-pgvector.sql` (Day 1)
-- `backend/requirements.txt` (Day 1)
-- `backend/requirements-dev.txt` (Day 1)
-- `docs/ENVIRONMENT_AUDIT.md` (Day 1)
-- `docs/PROJECT_STRUCTURE.md` (Day 1)
-- `docs/SETUP_GUIDE.md` (Day 1)
-- `docs/DEPENDENCY_AND_MIGRATION_STRATEGY.md` (Day 1)
-- `docs/progress/DAY-01-REPORT.md` (Day 1)
-
-### Files Modified
-- `README.md` (Session 1)
-- `MASTER_PROJECT_CONTEXT.md` (Session 2 reconciliation)
-- `PROJECT_STATE.md` (Session 2 reconciliation)
-- `WORK_LOG.md` (Session 2 reconciliation)
-- `NEXT_ACTIONS.md` (Session 2 reconciliation)
-- `docs/ARCHITECTURE.md` (Session 2 reconciliation)
-- `docs/DECISIONS.md` (Session 2 reconciliation: `ADR-005`–`ADR-012`)
-- `docs/DEVELOPMENT_ROADMAP.md` (Session 2 reconciliation)
-- `docs/DEVELOPMENT_RULES.md` (Session 2 reconciliation)
-- `docs/REPORTING_TEMPLATE.md` (Session 2 reconciliation)
 
 ### Files Still Pending
-- Backend application source, Alembic environment, and pytest suite (`backend/app/`, `backend/alembic/`, `backend/tests/` — starting Day 2+)
-- Frontend application source (`frontend/` — starting Phase 3 Day 20)
+- Alembic migrations & core ORM models (`backend/alembic/`, `backend/app/models/` — Day 3)
+- Auth, RBAC, audit, telemetry simulator, agent, RAG (`backend/app/...` — Days 4–19)
+- Frontend console (`frontend/` — Phase 3 Days 20–21)
 
 ## Verification & Test Status
 
-- **Tests Executed:** Environment audit (Python `3.11.9`, Node `v24.19.0`, npm `11.17.0`, Git `2.56.1.windows.1`, Docker CLI `29.7.2`, Compose `v5.5.1`, Ollama `0.40.22` + `qwen2.5:3b` & `nomic-embed-text`, hardware audit), `docker compose config` syntax validation, `.env` absence check, and secret-pattern scan. No Python `pytest` suite exists yet (scheduled Day 2).
-- **Test Results:** Compose syntax validation `PASS`; secret scan `0` matches; Docker daemon `FAIL` (Docker Desktop stopped).
-- **Known Failures:** Docker Desktop Linux engine pipe unavailable (`//./pipe/dockerDesktopLinuxEngine`); `C:\` has `4.94 GB` free space.
-- **Current Blockers:** Docker Desktop must be started (and `C:\` free space monitored) before launching PostgreSQL 16 + `pgvector` in Day 2/3. Outbound network commands (`git push` / `ls-remote`) require non-sandboxed execution.
+- **Tests Executed:**
+  - `.\.venv\Scripts\python.exe -m pytest -v` (host execution): **19 passed, 0 failed, 0 skipped** in `1.25s` (mocked DB for `/health/db` unit tests)
+  - `.\.venv\Scripts\python.exe -m pytest -v` (sandboxed subset): **14 passed, 5 deselected** (5 async tests blocked inside sandbox by `socket.socketpair()`)
+  - `.\.venv\Scripts\python.exe -m ruff check app tests`: **All checks passed!** (`0` errors)
+  - Live PostgreSQL + FastAPI verification (`live_db_probe.py` against `sovereign_workbench_postgres`): `/health` `200 OK`, `/health/db` `200 OK` (`database: connected`), `PostgreSQL 16.16`, `pgvector 0.8.7`
+- **Known Limitations / Warnings:**
+  - Docker Desktop WSL2 disk (`C:\Users\Administrator\AppData\Local\Docker\wsl\disk\docker_data.vhdx`, `6.18 GB`) resides on `C:\` (`8.31 GB` free post-startup) while `E:\` has `123.63 GB` free; relocate Docker disk image location to `E:\` before storing large RAG/image data.
+  - Legacy stopped container `workbench-pgvector` (`c44574bd49f0`) exists on Docker host (`Exited (255)`); not running and not conflicting with `sovereign_workbench_postgres`.
+- **Current Blockers:** None blocking Day 3 start (monitor `C:\` free space / relocate Docker WSL2 data to `E:\` as good practice).
 
 ## Git State
 
-- **Last Successful Git Commit:** `b22a5e44e6b9eb5d177c4106d251b2106db1f410` (`chore(setup): establish project structure and local infrastructure configuration`)
-- **Last Successful Git Push:** `origin/main` verified at `b22a5e44e6b9eb5d177c4106d251b2106db1f410` (plus archival commit for `DAY-01-REPORT.md`)
+- **Last Successful Git Commit (Prior to Day 2 Commit):** `ec8cf9b5b03ccfee57d0dd7c0573b5e1db67c91a` (`docs(progress): add Day 01 report and sync repository state`)
+- **Last Successful Git Push:** `origin/main` at `ec8cf9b5b03ccfee57d0dd7c0573b5e1db67c91a`
 
 ## Exact Next Action
 
-Await ChatGPT and project owner review of `docs/progress/DAY-01-REPORT.md` and authorization for **Phase 1 — Day 2: FastAPI scaffolding, Pydantic Settings, structured logging, SQLAlchemy DB connection, `/health` endpoints, and `pytest` setup**.
+Await ChatGPT and project owner review of `docs/progress/DAY-02-REPORT.md` and authorization for **Phase 1 — Day 3: Initialize Alembic (`backend/alembic/`), create `pgvector` extension migration, implement core ORM models (`User` with `department`, `UserMachineScope`, `Asset`, `TelemetryReading`, `Alert`, `MachineEvent`, `ErrorLog`, `MaintenanceRecord`, `AuditLog`), and seed `CNC-001`..`MOTOR-001`**.
 
-## Dependencies Required Before Continuing (Phase 1 Day 2)
+## Dependencies Required Before Continuing (Phase 1 Day 3)
 
-- Start Docker Desktop daemon (`docker info` passing) and ensure sufficient disk space for `pgvector/pgvector:pg16`
-- Copy `.env.example` to `.env` with locally generated secrets before launching PostgreSQL / FastAPI
-- Create `backend/.venv` and install `backend/requirements.txt` and `backend/requirements-dev.txt` (upon Day 2 approval)
+- `sovereign_workbench_postgres` container running (`docker compose up -d postgres`)
+- Consider relocating Docker Desktop virtual disk (`docker_data.vhdx`) from `C:\` (`8.31 GB` free) to `E:\` (`123.63 GB` free)

@@ -123,3 +123,36 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** None.
 - **Decisions:** Documented `PyJWT` and `pwdlib[argon2]` rationale over `python-jose`/`passlib` for Python 3.11+ compatibility in `docs/DEPENDENCY_AND_MIGRATION_STRATEGY.md`.
 - **Remaining Work:** Await ChatGPT and project owner review before Day 2 authorization.
+
+---
+
+## 2026-12-16 — Session 4: Phase 1 — Day 2 Completion (Backend Scaffolding & DB Connectivity)
+
+### Entry 1 — Repository Verification, Background Task Check & Sandbox Async Diagnosis
+- **Task Attempted:** Verify active repository root (`E:\Sovereign-AI-Workbench\sovereign-ai-workbench`), Git state (`main` at `ec8cf9b`), check running background tasks, inspect existing Day 2 backend files, and diagnose stalled test runs.
+- **Changes Made:** None during inspection.
+- **Commands / Checks Executed:**
+  - `manage_task(list)` -> no active background tasks remaining from prior session
+  - `git status`, `git branch -vv`, `git log --oneline -n 5` -> `main` synced with `origin/main` at `ec8cf9b`, untracked Day 2 scaffold present in `backend/`
+  - `ruff check app tests` -> `All checks passed!`
+  - Sandboxed `pytest` with `faulthandler.dump_traceback_later(4)` -> diagnosed async hang in Windows sandbox at `socket.socketpair()` inside `asyncio.ProactorEventLoop._make_self_pipe`
+  - Synchronous sandboxed `pytest` subset -> `14 passed, 5 deselected in 1.07s`
+- **Results:** Identified exact sandbox restriction affecting `pytest-asyncio` tests; verified all 14 synchronous tests and `ruff` pass.
+- **Errors:** None in application code.
+- **Decisions:** Execute async `pytest` and live PostgreSQL loopback checks outside the restricted sandbox (`BypassSandbox`) while keeping unit tests fast and deterministic.
+- **Remaining Work:** Docker storage safety check, host `pytest` run, live PostgreSQL startup & `/health/db` check, lockfile generation, and Day 2 reporting.
+
+### Entry 2 — Docker Storage Audit, Live PostgreSQL Connectivity & Full Test Verification
+- **Task Attempted:** Audit Docker Desktop storage on `C:` vs `E:`, verify cached images, run full `pytest` suite on host, start `sovereign_workbench_postgres`, verify `pgvector` and live `/health` + `/health/db`, and freeze `backend/requirements.lock.txt`.
+- **Changes Made:** Generated `backend/requirements.lock.txt` (50 pinned packages from verified `backend/.venv`), updated `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `Get-PSDrive C,E`, `%APPDATA%\Docker\settings-store.json`, `docker info`, `docker ps -a`, `docker images`, `docker volume ls` -> verified `C:\` had `8.41 GB` free (`docker_data.vhdx` `6.18 GB` on `C:\`), `E:\` had `123.63 GB` free, and `pgvector/pgvector:pg16` (`647 MB`) was already cached locally (zero image pull needed)
+  - `.\.venv\Scripts\python.exe -m pytest -v` (host) -> **19 passed in 1.25s**
+  - `.\.venv\Scripts\python.exe -m ruff check app tests` -> **All checks passed!**
+  - `docker compose up -d postgres` + `psql` query -> `sovereign_workbench_postgres` healthy; `PostgreSQL 16.16` and `vector 0.8.7` verified
+  - `live_db_probe.py` against `sovereign_workbench_postgres` -> `/health` `200 OK`, `/health/db` `200 OK` (`database: connected`), structured JSON logs with password redaction verified
+  - `pip freeze > backend/requirements.lock.txt`; post-startup disk check: `C:\` `8.31 GB` free, `E:\` `123.63 GB` free
+- **Results:** All Day 2 objectives completed and verified.
+- **Errors:** None.
+- **Decisions:** Recommend relocating Docker Desktop `docker_data.vhdx` from `C:\` to `E:\` prior to Phase 3 large RAG datasets/images.
+- **Remaining Work:** Commit, push to `origin/main`, and write `docs/progress/DAY-02-REPORT.md`.

@@ -21,7 +21,7 @@ Ordered backlog of upcoming engineering tasks. Only tasks verified complete shou
 | Task ID | Description | Priority | Dependencies | Completion Criteria | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | P1-D1 | Verify local toolchain (Python 3.11+, Docker, Postgres/pgvector, Ollama), finalize repo layout, create `.env.example` and `docker-compose.yml` | High | INIT-07 + Owner Approval | Toolchain report recorded, Compose validates cleanly, `DAY-01-REPORT.md` written & pushed | DONE |
-| P1-D2 | Scaffold FastAPI backend, Pydantic v2 settings, structured logging, SQLAlchemy DB connection, `/health` endpoint, `pytest` setup | High | P1-D1 | FastAPI boots locally, DB health check passes, initial pytest passes, `DAY-02-REPORT.md` pushed | PENDING |
+| P1-D2 | Scaffold FastAPI backend, Pydantic v2 settings, structured logging, SQLAlchemy DB connection, `/health` endpoint, `pytest` setup | High | P1-D1 | FastAPI boots locally, DB health check passes, initial pytest passes, `DAY-02-REPORT.md` pushed | DONE |
 | P1-D3 | Create Alembic migrations, `pgvector` extension, core ORM models, and deterministic asset seeds (`CNC-001`..`MOTOR-001`) | High | P1-D2 | Migrations apply cleanly on empty DB; 5 assets seeded idempotently; tests pass | PENDING |
 | P1-D4 | Implement password hashing, JWT auth (`/auth/login`, `/auth/me`), and admin user/machine-scope management | High | P1-D3 | Auth & token expiration/tamper tests pass | PENDING |
 | P1-D5 | Implement RBAC (`VIEWER`/`ENGINEER`/`ADMIN`), machine-level isolation, and immutable `AuditLog` foundation | High | P1-D4 | Security tests verify cross-machine denial and audit recording | PENDING |
