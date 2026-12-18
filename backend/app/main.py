@@ -5,13 +5,37 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.api.routes.admin_users import router as admin_users_router
+from app.api.routes.assets import router as assets_router
+from app.api.routes.auth import router as auth_router
 from app.api.routes.health import router as health_router
 from app.core.config import Settings, get_settings, get_settings_dep, redact_database_url
 from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_session_factory
 
 logger = logging.getLogger(__name__)
+
+
+class _SessionCleanupMiddleware:
+    """Pure ASGI middleware closing any request-scoped SQLAlchemy session."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            state = scope.get("state")
+            if isinstance(state, dict):
+                db_session = state.get("_db_session")
+                if db_session is not None:
+                    db_session.close()
 
 
 def create_app(settings_override: Settings | None = None) -> FastAPI:
@@ -56,6 +80,8 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
+    application.add_middleware(_SessionCleanupMiddleware)
+
     if settings_override is not None:
 
         async def _override_settings() -> Settings:
@@ -64,6 +90,9 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         application.dependency_overrides[get_settings_dep] = _override_settings
 
     application.include_router(health_router)
+    application.include_router(auth_router)
+    application.include_router(admin_users_router)
+    application.include_router(assets_router)
     return application
 
 

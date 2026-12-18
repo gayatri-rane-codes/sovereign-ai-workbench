@@ -48,6 +48,23 @@ def get_db(request: Request) -> Generator[Session, None, None]:
         session.close()
 
 
+async def get_db_dep(request: Request) -> Session:
+    """Async non-generator dependency returning a request-scoped SQLAlchemy session."""
+    existing: Session | None = getattr(request.state, "_db_session", None)
+    if existing is not None:
+        return existing
+
+    session_factory: sessionmaker[Session] | None = getattr(
+        request.app.state, "db_session_factory", None
+    )
+    if session_factory is None:
+        raise RuntimeError("Database session factory is not initialized.")
+
+    session = session_factory()
+    request.state._db_session = session
+    return session
+
+
 def check_database_health(engine: Engine | None) -> tuple[bool, str]:
     """Execute a genuine lightweight query (`SELECT 1`) against PostgreSQL."""
     if engine is None:

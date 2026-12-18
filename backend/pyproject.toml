@@ -3,6 +3,9 @@ testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
 addopts = "-v --strict-markers"
+markers = [
+    "postgres: genuine PostgreSQL integration tests requiring a reachable database",
+]
 
 [tool.ruff]
 target-version = "py311"

@@ -217,3 +217,22 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** None.
 - **Decisions:** Preserved `NULL` on optional `Asset` attributes rather than inventing specs.
 - **Remaining Work:** Await ChatGPT and project owner review before Day 4 authorization.
+
+---
+
+## 2026-12-18 — Session 7: Phase 1 — Day 4 Execution (Auth, JWT, Password Security & RBAC)
+
+### Entry 1 — Security Utilities, Auth Endpoints, Admin User/Scope Routes & Integration Tests
+- **Task Attempted:** Implement Argon2id password hashing, PyJWT access token creation/validation, `/api/v1/auth/{register,login,me}`, RBAC (`VIEWER`/`ENGINEER`/`ADMIN`), `/api/v1/admin/users` + machine-scope assignment, scoped `/api/v1/assets`, and comprehensive unit + isolated PostgreSQL integration tests.
+- **Changes Made:** Created `backend/app/core/security.py`, `backend/app/core/rbac.py`, `backend/app/schemas/auth.py`, `backend/app/schemas/asset.py`, `backend/app/services/__init__.py`, `backend/app/services/auth_service.py`, `backend/app/api/routes/{auth,admin_users,assets}.py`, `backend/tests/{test_security,test_auth_api,test_auth_postgres_integration}.py`; updated `backend/app/db/session.py`, `backend/app/main.py`, `backend/pyproject.toml`, `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `41 files already formatted`
+  - `.\.venv\Scripts\pytest.exe -m "not postgres" -v` -> **45 passed, 1 deselected in 3.36s**
+  - `.\.venv\Scripts\pytest.exe -v` (including isolated PostgreSQL `sovereign_workbench_auth_test`) -> **46 passed, 0 failed, 0 skipped in 4.18s**
+  - `.\.venv\Scripts\alembic.exe check` -> `No new upgrade operations detected.`
+  - `psql` check on `sovereign_workbench` -> exact 5 seeded assets preserved, `users_count = 0`
+  - Secret scan -> `0` matches; `.env` & `backend/.venv` verified ignored
+- **Results:** All Day 4 objectives implemented and verified end-to-end against real PostgreSQL 16 + pgvector without altering development data.
+- **Errors:** Initial sandbox ASGI test hit `NoEventLoopError` on `yield` dependency (`CancelScope`) and `BaseHTTPMiddleware`; resolved cleanly via non-generator `get_db_dep` and pure ASGI `_SessionCleanupMiddleware`.
+- **Decisions:** Used existing `User` schema (`0001_initial_schema`) without needing an extra Alembic migration; enforced `extra="forbid"` on public registration to block privilege escalation.
+- **Remaining Work:** Commit, push to `origin/main`, archive `docs/progress/DAY-04-REPORT.md`, and await Day 5 authorization.
