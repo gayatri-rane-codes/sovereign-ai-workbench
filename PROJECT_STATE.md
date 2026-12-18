@@ -1,9 +1,9 @@
 # PROJECT_STATE.md
 
 - **Current Phase:** Phase 1 — Foundation
-- **Current Day:** Day 3 of 30 (`PARTIALLY COMPLETED` — ORM models, Alembic, initial migration, seeding utility & 33 tests verified; live DB upgrade/downgrade & full asset specs pending)
-- **Current Task:** Alembic initialization, 9 core SQLAlchemy 2.0 ORM models, initial migration (`0001_initial_schema`), and deterministic asset seeding (`CNC-001`..`MOTOR-001`)
-- **Current Implementation Status:** Day 3 ORM models, Alembic setup, initial migration, seeding utility, and 33 pytest tests + Ruff verified; awaiting Docker Desktop startup and authoritative asset metadata before live DB verification and Day 4.
+- **Current Day:** Day 3 of 30 (`COMPLETED`)
+- **Current Task:** Alembic initialization, 9 core SQLAlchemy 2.0 ORM models, initial migration (`0001_initial_schema`), live DB migration/downgrade verification, and idempotent asset seeding (`CNC-001`..`MOTOR-001`)
+- **Current Implementation Status:** Phase 1 Day 3 completed and verified against live PostgreSQL 16.16 + pgvector 0.8.7; awaiting ChatGPT and project owner review before Day 4 authorization.
 
 ## Subtasks Status
 
@@ -17,10 +17,10 @@
 - [x] Phase 1 Day 2 — Database & Endpoint Verification: Started `sovereign_workbench_postgres` (`PostgreSQL 16.16`, `pgvector 0.8.7`), verified live `/health` (`200 OK`) and `/health/db` (`200 OK`, `database: connected`), and passed all `19` pytest tests + `ruff check`
 - [x] Phase 1 Day 2 — Sandbox ASGI Test Refinement (`2026-12-18`): Added `get_settings_dep` and socket-free `_drive_coro` ASGI test harness so all `19` pytest tests + `ruff check` + `ruff format --check` pass in `1.40s` inside the restricted Windows sandbox as well as on host
 - [x] Phase 1 Day 3 — Alembic & ORM Schema: Initialized `backend/alembic/`, implemented all 9 SQLAlchemy 2.0 ORM models (`User`, `UserMachineScope`, `Asset`, `TelemetryReading`, `Alert`, `MachineEvent`, `ErrorLog`, `MaintenanceRecord`, `AuditLog`), created `0001_initial_schema.py` with `CREATE EXTENSION IF NOT EXISTS vector`, built repeatable `seed_initial_assets`, and verified 33 pytest tests + Ruff + offline upgrade/downgrade SQL
+- [x] Phase 1 Day 3 — Live PostgreSQL Verification (`sovereign_workbench_postgres`): Applied `alembic upgrade head` (`0001_initial_schema (head)`), verified `alembic check` (`No new upgrade operations detected`), verified `upgrade -> downgrade base -> upgrade` on isolated temporary database `sovereign_workbench_migration_test`, executed `python -m app.db.seed` twice (`5` assets seeded idempotently with `is_simulated=true` and `NULL` unspecified attributes), and verified live `/health` & `/health/db` (`200 OK`)
 
 ### Incomplete Subtasks
-- [ ] Phase 1 Day 3 (Live DB & Specs Closure): Start Docker Desktop to run live `alembic upgrade head`, isolated DB `alembic downgrade` test, and live `seed_initial_assets`; confirm whether `CNC-001`..`MOTOR-001` require owner-supplied `machine_name`, `machine_type`, `manufacturer`, `model`, `location`, `operational_status`
-- [ ] Phase 1 Day 4: Pending Day 3 live verification and owner authorization (JWT authentication, password hashing, `/auth/login`, `/auth/me`, user/machine-scope management)
+- [ ] Phase 1 Day 4: Awaiting review and project owner authorization (JWT authentication, password hashing, `/auth/login`, `/auth/me`, user/machine-scope management)
 
 ## Workspace & Module State
 
@@ -93,24 +93,26 @@
 ## Verification & Test Status
 
 - **Tests Executed:**
-  - `.\.venv\Scripts\pytest.exe -v` (`2026-12-18`, Day 3): **33 passed, 0 failed, 0 skipped** in `1.68s` (19 Day 2 tests + 14 Day 3 ORM/migration/seed tests; offline Alembic SQL and mocked `Session` used while Docker Desktop daemon is stopped)
+  - `.\.venv\Scripts\pytest.exe -v` (`2026-12-18`, Day 3): **33 passed, 0 failed, 0 skipped** in `1.64s` (19 Day 2 tests + 14 Day 3 ORM/migration/seed tests)
   - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic`: **All checks passed!** (`0` errors, `29 files already formatted`)
-  - `.\.venv\Scripts\alembic.exe upgrade head --sql` & `downgrade 0001_initial_schema:base --sql`: **PASS** (generated valid PostgreSQL 16 DDL + `CREATE EXTENSION IF NOT EXISTS vector`)
-  - Circular-import check (`app.main` + `app.models` in both orders): **PASS** (`9` tables registered cleanly)
+  - `.\.venv\Scripts\alembic.exe upgrade head` & `alembic check` on `sovereign_workbench`: **PASS** (`0001_initial_schema (head)`, 9 tables + `vector 0.8.7`, `No new upgrade operations detected`)
+  - Isolated temporary database (`sovereign_workbench_migration_test`) `upgrade -> downgrade base -> upgrade`: **PASS** (all 9 tables dropped cleanly on downgrade, recreated on re-upgrade, temp DB dropped)
+  - Live `python -m app.db.seed` (x2) on `sovereign_workbench`: **PASS** (Run 1 inserted 5 simulated assets; Run 2 skipped all 5; `COUNT(*) = 5`)
+  - Live FastAPI `/health` & `/health/db` probe: **PASS** (`200 OK`, `database: connected`)
+  - Circular-import check (`app.main` + `app.models` in both orders) & secret scan (`0` matches): **PASS**
 - **Known Limitations / Warnings:**
-  - Live `alembic upgrade head`, live isolated `alembic downgrade`, and live `run_seed()` against PostgreSQL are **BLOCKED** until Docker Desktop is started (`dockerDesktopLinuxEngine` pipe unavailable on `2026-12-18`).
-  - Authoritative asset metadata (`machine_name`, `machine_type`, `manufacturer`, `model`, `location`, `operational_status`) for `CNC-001`..`MOTOR-001` is missing from project docs and was intentionally left `NULL` rather than fabricated.
+  - Optional descriptive `Asset` attributes (`machine_name`, `machine_type`, `manufacturer`, `model`, `location`, `operational_status`) for `CNC-001`..`MOTOR-001` remain `NULL` because authoritative specifications are not in existing docs.
   - `AuditLog` immutability is enforced at the SQLAlchemy ORM listener layer (`before_update`, `before_delete`); DB-level `REVOKE`/trigger protections are deferred to future hardening.
-- **Current Blockers:** Docker Desktop daemon stopped (`dockerDesktopLinuxEngine` unavailable) + missing authoritative asset metadata for `CNC-001`..`MOTOR-001`.
+- **Current Blockers:** None blocking Day 4 start.
 
 ## Git State
 
-- **Last Successful Git Commit:** `194fd819466d7899da794bfa115f66d3de8a26ab` (`feat(db): add SQLAlchemy ORM models, Alembic migration, and asset seed`)
-- **Last Successful Git Push:** `origin/main` verified at `194fd819466d7899da794bfa115f66d3de8a26ab` (plus archival commit for `docs/progress/DAY-03-REPORT.md`)
+- **Last Successful Git Commit:** `e5bd96bd0fe77b384d2669a97beeb97b62320f19` (`docs(progress): add Day 03 report and sync repository state`)
+- **Last Successful Git Push:** `origin/main` verified at `e5bd96bd0fe77b384d2669a97beeb97b62320f19` (to be updated upon Day 3 completion verification commit & push)
 
 ## Exact Next Action
 
-Start Docker Desktop (`sovereign_workbench_postgres`), confirm whether `CNC-001`..`MOTOR-001` should be seeded with `asset_id`-only defaults or owner-supplied metadata (`machine_name`, `machine_type`, `manufacturer`, `model`, `location`, `operational_status`), run live `alembic upgrade head` + isolated downgrade test + `python -m app.db.seed`, and await approval for **Phase 1 — Day 4**.
+Await ChatGPT and project owner review of `docs/progress/DAY-03-REPORT.md` and authorization for **Phase 1 — Day 4: Password hashing (`pwdlib[argon2]`), JWT authentication (`PyJWT`), `/auth/login`, `/auth/me`, admin user/machine-scope management, and auth security tests**.
 
 ## Dependencies Required Before Continuing (Phase 1 Day 3)
 

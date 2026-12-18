@@ -203,3 +203,17 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Docker daemon unavailable (`npipe:////./pipe/dockerDesktopLinuxEngine` not found).
 - **Decisions:** Left unestablished `Asset` attributes nullable/unpopulated in `seed.py` per strict anti-fabrication rule.
 - **Remaining Work:** Start Docker Desktop, resolve missing asset specs with owner, run live upgrade/downgrade/seed checks, and obtain Day 4 authorization.
+
+### Entry 2 — Live PostgreSQL Migration, Isolated Downgrade & Idempotent Seeding Verification
+- **Task Attempted:** Complete remaining Day 3 live database verifications with Docker running (`sovereign_workbench_postgres` healthy).
+- **Changes Made:** Applied `0001_initial_schema` to `sovereign_workbench`, seeded the 5 initial assets (`CNC-001`..`MOTOR-001`), and updated `DAY-03-REPORT.md`, `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `docker info`, `docker ps`, `psql` pre-check -> `sovereign_workbench` empty (`PostgreSQL 16.16`, `vector 0.8.7`)
+  - `.\.venv\Scripts\alembic.exe upgrade head`, `current`, `check` -> `0001_initial_schema (head)`, all 9 tables + PKs/FKs/indexes created, `No new upgrade operations detected`
+  - Isolated temporary DB `sovereign_workbench_migration_test` -> `upgrade('head')` (9 tables) -> `downgrade('base')` (0 app tables) -> `upgrade('head')` (9 tables) -> `DROP DATABASE`
+  - `.\.venv\Scripts\python.exe -m app.db.seed` (Run 1: inserted 5 assets; Run 2: skipped all 5; `psql` confirmed `COUNT(*) = 5`, `is_simulated = t`, optional fields `NULL`)
+  - `.\.venv\Scripts\pytest.exe -v` (`33 passed in 1.64s`), `ruff check` & `ruff format --check` (`29 files`), circular import checks, live `/health` (`200`) & `/health/db` (`200`), secret scan (`0` matches)
+- **Results:** All Day 3 tasks and verification criteria completed cleanly (`Phase 1 Day 3 Complete`).
+- **Errors:** None.
+- **Decisions:** Preserved `NULL` on optional `Asset` attributes rather than inventing specs.
+- **Remaining Work:** Await ChatGPT and project owner review before Day 4 authorization.
