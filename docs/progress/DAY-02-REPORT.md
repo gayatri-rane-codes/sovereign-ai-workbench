@@ -156,3 +156,15 @@ Phase 1 — Foundation, Day 02 of 30 (`P1-D2`: FastAPI application factory, Pyda
 
 ## 24. Exact Next-Day Starting Point
 Await ChatGPT and project owner review of `docs/progress/DAY-02-REPORT.md` and explicit authorization to begin **Phase 1 — Day 3**: initialize Alembic (`backend/alembic/`), create initial migration enabling `pgvector` idempotently, implement core ORM models (`User` including `department`, `UserMachineScope`, `Asset`, `TelemetryReading`, `Alert`, `MachineEvent`, `ErrorLog`, `MaintenanceRecord`, `AuditLog`), and seed `CNC-001`..`MOTOR-001`.
+
+---
+
+## Addendum (2026-12-18 — Sandbox ASGI Test Compatibility Refinement)
+- **Changes Made:** Added `get_settings_dep()` async dependency wrapper in `backend/app/core/config.py`, converted `/health` and `/health/db` route handlers in `backend/app/api/routes/health.py` (and test override in `backend/app/main.py`) to `async def`, and replaced `httpx.AsyncClient` event-loop calls in `backend/tests/test_health.py` with a socket-free ASGI coroutine runner (`_drive_coro` / `_asgi_get` / `_with_lifespan`).
+- **Verification Executed (`2026-12-18`):**
+  - `.\.venv\Scripts\ruff.exe check app tests`: `All checks passed!`
+  - `.\.venv\Scripts\ruff.exe format --check app tests`: `18 files already formatted`
+  - `.\.venv\Scripts\pytest.exe` (inside sandbox): **19 passed, 0 failed, 0 skipped in 1.40s** (eliminating the earlier sandbox `socket.socketpair()` block on the 5 health/startup tests)
+  - Real `.env` ASGI startup probe (while Docker Desktop daemon was stopped post-restart): `/health` -> `200`, `/health/db` -> `503` (`database: unreachable`, zero credential leak)
+  - Current host disk space (`2026-12-18`): `C:\` `6.23 GB` free, `E:\` `123.62 GB` free.
+- **Note:** Docker Desktop daemon was stopped on `2026-12-18` (`dockerDesktopLinuxEngine` unavailable) and must be running before Day 3 `alembic upgrade head`.

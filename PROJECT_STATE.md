@@ -15,6 +15,7 @@
 - [x] Phase 1 Day 2 — Backend Scaffold & Config: Implemented `backend/app/main.py`, `backend/app/core/config.py`, `backend/app/core/logging.py`, `backend/app/db/base.py`, `backend/app/db/session.py`, `backend/app/schemas/health.py`, `backend/app/api/routes/health.py`, and `backend/pyproject.toml`
 - [x] Phase 1 Day 2 — Dependency Freeze: Installed `backend/.venv` and froze verified package set to `backend/requirements.lock.txt`
 - [x] Phase 1 Day 2 — Database & Endpoint Verification: Started `sovereign_workbench_postgres` (`PostgreSQL 16.16`, `pgvector 0.8.7`), verified live `/health` (`200 OK`) and `/health/db` (`200 OK`, `database: connected`), and passed all `19` pytest tests + `ruff check`
+- [x] Phase 1 Day 2 — Sandbox ASGI Test Refinement (`2026-12-18`): Added `get_settings_dep` and socket-free `_drive_coro` ASGI test harness so all `19` pytest tests + `ruff check` + `ruff format --check` pass in `1.40s` inside the restricted Windows sandbox as well as on host
 
 ### Incomplete Subtasks
 - [ ] Phase 1 Day 3: Awaiting review and project owner authorization (Alembic initialization, `pgvector` migration, core ORM models including `User.department`, and idempotent seeding of `CNC-001`..`MOTOR-001`)
@@ -70,19 +71,20 @@
 ## Verification & Test Status
 
 - **Tests Executed:**
-  - `.\.venv\Scripts\python.exe -m pytest -v` (host execution): **19 passed, 0 failed, 0 skipped** in `1.25s` (mocked DB for `/health/db` unit tests)
-  - `.\.venv\Scripts\python.exe -m pytest -v` (sandboxed subset): **14 passed, 5 deselected** (5 async tests blocked inside sandbox by `socket.socketpair()`)
-  - `.\.venv\Scripts\python.exe -m ruff check app tests`: **All checks passed!** (`0` errors)
-  - Live PostgreSQL + FastAPI verification (`live_db_probe.py` against `sovereign_workbench_postgres`): `/health` `200 OK`, `/health/db` `200 OK` (`database: connected`), `PostgreSQL 16.16`, `pgvector 0.8.7`
+  - `.\.venv\Scripts\python.exe -m pytest` (sandboxed execution, `2026-12-18`): **19 passed, 0 failed, 0 skipped** in `1.40s` (mocked DB for `/health/db` unit tests; socket-free ASGI coroutine runner)
+  - `.\.venv\Scripts\python.exe -m ruff check app tests` & `ruff format --check app tests`: **All checks passed!** (`0` errors, `18 files already formatted`)
+  - Real `.env` ASGI startup probe (`2026-12-18` while Docker daemon stopped): `/health` `200 OK`, `/health/db` `503` (`database: unreachable`, zero credential leak)
+  - Live PostgreSQL + FastAPI verification (`2026-12-16` against `sovereign_workbench_postgres`): `/health` `200 OK`, `/health/db` `200 OK` (`database: connected`), `PostgreSQL 16.16`, `pgvector 0.8.7`
 - **Known Limitations / Warnings:**
-  - Docker Desktop WSL2 disk (`C:\Users\Administrator\AppData\Local\Docker\wsl\disk\docker_data.vhdx`, `6.18 GB`) resides on `C:\` (`8.31 GB` free post-startup) while `E:\` has `123.63 GB` free; relocate Docker disk image location to `E:\` before storing large RAG/image data.
+  - Docker Desktop WSL2 disk (`docker_data.vhdx`) resides on `C:\` (`6.23 GB` free as of `2026-12-18`) while `E:\` has `123.62 GB` free; relocate Docker disk image location to `E:\` before storing large RAG/image data.
+  - Docker Desktop daemon is currently stopped after host restart (`dockerDesktopLinuxEngine` unavailable) — restart Docker Desktop before Day 3 `alembic upgrade head`.
   - Legacy stopped container `workbench-pgvector` (`c44574bd49f0`) exists on Docker host (`Exited (255)`); not running and not conflicting with `sovereign_workbench_postgres`.
-- **Current Blockers:** None blocking Day 3 start (monitor `C:\` free space / relocate Docker WSL2 data to `E:\` as good practice).
+- **Current Blockers:** Restart Docker Desktop before Day 3 database migrations (monitor `C:\` `6.23 GB` free space / relocate Docker WSL2 data to `E:\` with user approval).
 
 ## Git State
 
-- **Last Successful Git Commit:** `9d16fe808eb2c963c2fd879f5a82c80d8725275a` (`feat(backend): scaffold FastAPI app, config, logging, health endpoints, and tests`)
-- **Last Successful Git Push:** `origin/main` verified at `9d16fe808eb2c963c2fd879f5a82c80d8725275a` (plus follow-up archival commit for `docs/progress/DAY-02-REPORT.md`)
+- **Last Successful Git Commit:** `a6f8a5fa132e107589f3d94065cb416331859cef` (`docs(progress): add Day 02 report and sync repository state`)
+- **Last Successful Git Push:** `origin/main` verified at `a6f8a5fa132e107589f3d94065cb416331859cef` (followed by Day 2 sandbox ASGI test refinement commit)
 
 ## Exact Next Action
 

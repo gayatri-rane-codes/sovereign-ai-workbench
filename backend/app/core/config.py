@@ -126,3 +126,8 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Return cached application settings loaded from environment / `.env`."""
     return Settings()
+
+
+async def get_settings_dep() -> Settings:
+    """Async FastAPI dependency wrapper returning cached application settings."""
+    return get_settings()

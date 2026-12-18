@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.routes.health import router as health_router
-from app.core.config import Settings, get_settings, redact_database_url
+from app.core.config import Settings, get_settings, get_settings_dep, redact_database_url
 from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_session_factory
 
@@ -57,7 +57,11 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     )
 
     if settings_override is not None:
-        application.dependency_overrides[get_settings] = lambda: settings_override
+
+        async def _override_settings() -> Settings:
+            return settings_override
+
+        application.dependency_overrides[get_settings_dep] = _override_settings
 
     application.include_router(health_router)
     return application

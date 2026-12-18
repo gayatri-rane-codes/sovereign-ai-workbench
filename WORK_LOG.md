@@ -167,3 +167,21 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** None.
 - **Decisions:** None.
 - **Remaining Work:** Await ChatGPT and project owner review before Day 3 authorization.
+
+---
+
+## 2026-12-18 — Session 5: Day 2 Post-Restart Test Hardening & State Sync
+
+### Entry 1 — Socket-Free ASGI Health Test Execution & Verification
+- **Task Attempted:** Recover resumed session state after server restarts, resolve sandbox-blocked `asyncio.ProactorEventLoop` `socket.socketpair()` failures in `backend/tests/test_health.py`, verify `ruff` and full `pytest` inside the sandbox, and sync `origin/main`.
+- **Changes Made:** Added `get_settings_dep` async dependency wrapper in `backend/app/core/config.py`, updated `backend/app/api/routes/health.py` and `backend/app/main.py` to use `async def` health handlers with `get_settings_dep`, and updated `backend/tests/test_health.py` to drive the real FastAPI ASGI stack via `_drive_coro` without spawning loopback `socketpair` event loops.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests` -> `All checks passed!`
+  - `.\.venv\Scripts\ruff.exe format --check app tests` -> `18 files already formatted`
+  - `.\.venv\Scripts\pytest.exe` (inside sandbox) -> `19 passed in 1.40s`
+  - Real `.env` ASGI probe (`app.main.app`) -> `/health` `200 OK`, `/health/db` `503` (`database: unreachable` while Docker Desktop daemon is currently stopped)
+  - `Get-PSDrive C,E` -> `C:` `6.23 GB` free, `E:` `123.62 GB` free
+- **Results:** Full 19-test backend suite and `ruff` checks now pass cleanly inside the restricted Windows sandbox as well as on the host.
+- **Errors:** Docker Desktop daemon currently stopped after host restart (`dockerDesktopLinuxEngine` unavailable), so live PostgreSQL check remains recorded from Session 4 (`2026-12-16`, `PostgreSQL 16.16`, `vector 0.8.7`).
+- **Decisions:** Preserved `9d16fe8` and `a6f8a5f` history; committed sandbox-compatible test refinement cleanly.
+- **Remaining Work:** Await ChatGPT and project owner review before Phase 1 Day 3 authorization.
