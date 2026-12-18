@@ -105,8 +105,8 @@
 
 ## Git State
 
-- **Last Successful Git Commit:** `c061dd89cdca1cb76a9e0bc4c9ad683fdc4eca33` (`test(backend): enable socket-free ASGI health tests and update Day 2 report`)
-- **Last Successful Git Push:** `origin/main` verified at `c061dd89cdca1cb76a9e0bc4c9ad683fdc4eca33` (to be updated upon Day 3 commit & push)
+- **Last Successful Git Commit:** `194fd819466d7899da794bfa115f66d3de8a26ab` (`feat(db): add SQLAlchemy ORM models, Alembic migration, and asset seed`)
+- **Last Successful Git Push:** `origin/main` verified at `194fd819466d7899da794bfa115f66d3de8a26ab` (plus archival commit for `docs/progress/DAY-03-REPORT.md`)
 
 ## Exact Next Action
 
