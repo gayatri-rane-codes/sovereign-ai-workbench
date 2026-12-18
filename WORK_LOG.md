@@ -185,3 +185,21 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Docker Desktop daemon currently stopped after host restart (`dockerDesktopLinuxEngine` unavailable), so live PostgreSQL check remains recorded from Session 4 (`2026-12-16`, `PostgreSQL 16.16`, `vector 0.8.7`).
 - **Decisions:** Preserved `9d16fe8` and `a6f8a5f` history; committed sandbox-compatible test refinement cleanly.
 - **Remaining Work:** Await ChatGPT and project owner review before Phase 1 Day 3 authorization.
+
+---
+
+## 2026-12-18 — Session 6: Phase 1 — Day 3 Execution (Database Architecture, ORM Models, Alembic & Seeding)
+
+### Entry 1 — Alembic Initialization, 9 ORM Models, Initial Migration & Asset Seeding
+- **Task Attempted:** Initialize Alembic (`backend/alembic/`), add PostgreSQL naming conventions to `Base`, implement all 9 SQLAlchemy 2.0 ORM models (`User`, `UserMachineScope`, `Asset`, `TelemetryReading`, `Alert`, `MachineEvent`, `ErrorLog`, `MaintenanceRecord`, `AuditLog`), create `0001_initial_schema.py` with idempotent `pgvector` extension setup, implement deterministic asset seeding (`CNC-001`..`MOTOR-001`), and verify migrations/tests.
+- **Changes Made:** Created `backend/alembic.ini`, `backend/alembic/env.py`, `backend/alembic/script.py.mako`, `backend/alembic/README`, `backend/alembic/versions/0001_initial_schema.py`, `backend/app/models/{__init__,enums,user,asset,telemetry,operations}.py`, `backend/app/db/seed.py`, `backend/tests/{test_models,test_migrations_and_seed}.py`; updated `backend/app/db/base.py`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\alembic.exe init alembic`, `.\.venv\Scripts\alembic.exe heads`, `.\.venv\Scripts\alembic.exe history`
+  - `.\.venv\Scripts\alembic.exe upgrade head --sql` & `downgrade 0001_initial_schema:base --sql` -> valid PostgreSQL 16 DDL + `CREATE EXTENSION IF NOT EXISTS vector`
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `29 files already formatted`
+  - `.\.venv\Scripts\pytest.exe -v` -> **33 passed in 1.68s** (offline SQL & mocked `Session` for seeding while Docker Desktop is stopped)
+  - `import app.main, app.models` in both orders -> circular-free import verified (`9` tables)
+- **Results:** Schema, Alembic offline SQL, ORM constraints/relationships, and 33 unit tests verified. Live PostgreSQL `alembic upgrade head`, isolated `alembic downgrade`, and live `run_seed()` are **BLOCKED** because Docker Desktop daemon is stopped (`dockerDesktopLinuxEngine` unavailable), and detailed `Asset` metadata (`machine_name`, `machine_type`, `manufacturer`, `model`, `location`, `operational_status`) is missing from existing project docs and left `NULL` rather than fabricated.
+- **Errors:** Docker daemon unavailable (`npipe:////./pipe/dockerDesktopLinuxEngine` not found).
+- **Decisions:** Left unestablished `Asset` attributes nullable/unpopulated in `seed.py` per strict anti-fabrication rule.
+- **Remaining Work:** Start Docker Desktop, resolve missing asset specs with owner, run live upgrade/downgrade/seed checks, and obtain Day 4 authorization.
