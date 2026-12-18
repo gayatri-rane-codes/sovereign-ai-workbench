@@ -132,8 +132,8 @@
 
 ## Git State
 
-- **Last Successful Git Commit:** `0e109206149ab149594f44bf1a36963fae1c5036` (`docs(progress): verify Day 03 live migration, downgrade, and seeding`)
-- **Last Successful Git Push:** `origin/main` verified at `0e109206149ab149594f44bf1a36963fae1c5036` (to be updated upon Day 4 commit & push)
+- **Last Successful Git Commit:** `d2f5eae841e906e67339a7ff255f7ea1b4d7e07e` (`feat(auth): implement Argon2id hashing, JWT auth, RBAC, and machine-scope endpoints`)
+- **Last Successful Git Push:** `origin/main` verified at `d2f5eae841e906e67339a7ff255f7ea1b4d7e07e` (plus archival commit for `docs/progress/DAY-04-REPORT.md`)
 
 ## Exact Next Action
 
