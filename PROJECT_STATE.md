@@ -1,9 +1,9 @@
 # PROJECT_STATE.md
 
 - **Current Phase:** Phase 1 — Foundation
-- **Current Day:** Day 4 of 30 (`COMPLETED AND VERIFIED`)
-- **Current Task:** Argon2id password hashing, PyJWT access tokens, `/api/v1/auth/{register,login,me}`, RBAC, admin user/machine-scope endpoints, and machine-isolation dependencies
-- **Current Implementation Status:** Phase 1 Day 4 completed and verified against isolated PostgreSQL 16 + pgvector (`46 passed`, `ruff` clean); awaiting ChatGPT and project owner review before Day 5 authorization.
+- **Current Day:** Day 5 of 30 (`COMPLETED AND VERIFIED`)
+- **Current Task:** Centralized RBAC permission matrix, ADR-008 document classification policy, machine-isolation audit logging, append-only `AuditLog` writer with secret redaction, and read-only `ADMIN` audit query endpoint
+- **Current Implementation Status:** Phase 1 Day 5 completed and verified against isolated PostgreSQL 16 + pgvector (`51 passed`, `ruff` clean); awaiting ChatGPT and project owner review before Day 6 authorization.
 
 ## Subtasks Status
 
@@ -19,9 +19,10 @@
 - [x] Phase 1 Day 3 — Alembic & ORM Schema: Initialized `backend/alembic/`, implemented all 9 SQLAlchemy 2.0 ORM models (`User`, `UserMachineScope`, `Asset`, `TelemetryReading`, `Alert`, `MachineEvent`, `ErrorLog`, `MaintenanceRecord`, `AuditLog`), created `0001_initial_schema.py` with `CREATE EXTENSION IF NOT EXISTS vector`, built repeatable `seed_initial_assets`, and verified 33 pytest tests + Ruff + offline upgrade/downgrade SQL
 - [x] Phase 1 Day 3 — Live PostgreSQL Verification (`sovereign_workbench_postgres`): Applied `alembic upgrade head` (`0001_initial_schema (head)`), verified `alembic check` (`No new upgrade operations detected`), verified `upgrade -> downgrade base -> upgrade` on isolated temporary database `sovereign_workbench_migration_test`, executed `python -m app.db.seed` twice (`5` assets seeded idempotently with `is_simulated=true` and `NULL` unspecified attributes), and verified live `/health` & `/health/db` (`200 OK`)
 - [x] Phase 1 Day 4 — Auth, JWT, Password Security & RBAC: Implemented Argon2id hashing (`pwdlib`), PyJWT access tokens (`HS256`), `/api/v1/auth/{register,login,me}`, RBAC (`VIEWER`/`ENGINEER`/`ADMIN`), `/api/v1/admin/users` + machine-scope assignment, scoped `/api/v1/assets`, and verified 46 pytest tests (including isolated PostgreSQL integration) + Ruff + secret scan
+- [x] Phase 1 Day 5 — RBAC Matrix, Machine Isolation & Audit Logging: Implemented `Capability` / `ROLE_PERMISSIONS` matrix and `ADR-008` `DocumentClassification` policy, append-only `AuditLog` writer with recursive sensitive-data redaction, transaction-safe audit recording across auth/denials/admin actions, read-only `GET /api/v1/audit-logs` (`ADMIN`), and verified 51 pytest tests (including isolated PostgreSQL rollback & immutability) + Ruff
 
 ### Incomplete Subtasks
-- [ ] Phase 1 Day 5: Awaiting review and project owner authorization (RBAC permission matrix enforcement expansion, machine isolation hardening, and immutable `AuditLog` writer & query endpoints)
+- [ ] Phase 1 Day 6: Awaiting review and project owner authorization (Deterministic telemetry simulator across 5 assets / 5 sensors / 6 fault scenarios, fault injection API, and telemetry query APIs)
 
 ## Workspace & Module State
 
@@ -34,10 +35,11 @@
   - `backend/app/db/base.py` (`Base`)
   - `backend/app/db/session.py` (`create_db_engine`, `create_session_factory`, `get_db`, `get_db_dep`, `check_database_health`)
   - `backend/app/core/security.py` (`hash_password`, `verify_password`, `create_access_token`, `decode_access_token`)
-  - `backend/app/core/rbac.py` (`get_current_user`, `require_roles`, `require_admin`, `enforce_machine_access`)
+  - `backend/app/core/rbac.py` (`Capability`, `ROLE_PERMISSIONS`, `DocumentClassification`, `can_access_document_metadata`, `get_current_user`, `require_roles`, `require_capability`, `require_admin`, `enforce_machine_access`)
+  - `backend/app/services/audit_service.py` (`sanitize_audit_metadata`, `record_audit_event`, `query_audit_logs`)
   - `backend/app/services/auth_service.py` (`register_user`, `authenticate_user`, `create_user_by_admin`, `assign_user_machines`, `list_users`)
-  - `backend/app/schemas/auth.py` & `backend/app/schemas/asset.py`
-  - `backend/app/api/routes/auth.py`, `admin_users.py`, `assets.py`
+  - `backend/app/schemas/auth.py`, `backend/app/schemas/asset.py`, `backend/app/schemas/audit.py`
+  - `backend/app/api/routes/auth.py`, `admin_users.py`, `assets.py`, `audit.py`
   - `backend/app/schemas/health.py` (`HealthResponse`, `DatabaseHealthResponse`)
   - `backend/app/api/routes/health.py` (`/health`, `/health/db`)
   - `backend/app/models/` (`enums.py`, `user.py`, `asset.py`, `telemetry.py`, `operations.py`, `__init__.py` — all 9 ORM models)
@@ -101,43 +103,55 @@
 - `backend/tests/test_auth_postgres_integration.py`
 - `docs/progress/DAY-04-REPORT.md`
 
-### Files Modified (Day 2, Day 3 & Day 4)
+### Files Created (Day 5)
+- `backend/app/schemas/audit.py`
+- `backend/app/services/audit_service.py`
+- `backend/app/api/routes/audit.py`
+- `backend/tests/test_rbac_and_audit.py`
+- `backend/tests/test_audit_postgres_integration.py`
+- `docs/progress/DAY-05-REPORT.md`
+
+### Files Modified (Day 2–Day 5)
 - `backend/app/db/base.py` (Day 3 naming conventions)
 - `backend/app/db/session.py` (Day 4 non-generator `get_db_dep`)
-- `backend/app/main.py` (Day 4 routers & `_SessionCleanupMiddleware`)
+- `backend/app/main.py` (Day 4–5 routers & `_SessionCleanupMiddleware`)
 - `backend/pyproject.toml` (Day 4 `postgres` pytest marker)
+- `backend/app/core/rbac.py` (Day 5 permission matrix, ADR-008 policy & denial auditing)
+- `backend/app/services/auth_service.py` (Day 5 transaction-safe auth & admin auditing)
+- `backend/app/api/routes/admin_users.py` (Day 5 `Capability.MANAGE_USERS_AND_SCOPES` & actor ID auditing)
+- `backend/tests/test_auth_api.py` (Day 5 `_FakeSession` AuditLog support)
 - `PROJECT_STATE.md`
 - `WORK_LOG.md`
 - `NEXT_ACTIONS.md`
 
 ### Files Still Pending
-- AuditLog writer/query endpoints & Phase 1 Day 5 RBAC hardening (`backend/app/...` — Day 5)
-- Telemetry simulator, fault injection & Phase 1 review (`backend/app/...` — Days 6–7)
+- Deterministic telemetry simulator, fault injection & telemetry APIs (`backend/app/simulator/` — Day 6)
+- Phase 1 integration review (`Day 7`)
 - Agentic AI & RAG (`backend/app/...` — Days 8–19)
 - Frontend console (`frontend/` — Phase 3 Days 20–21)
 
 ## Verification & Test Status
 
 - **Tests Executed:**
-  - `.\.venv\Scripts\pytest.exe -m "not postgres" -v` (sandboxed unit & ASGI tests): **45 passed, 1 deselected in 3.36s**
-  - `.\.venv\Scripts\pytest.exe -v` (host full suite including isolated PostgreSQL `sovereign_workbench_auth_test`): **46 passed, 0 failed, 0 skipped in 4.18s**
-  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic`: **All checks passed!** (`0` errors, `41 files already formatted`)
-  - `.\.venv\Scripts\alembic.exe check`: **PASS** (`No new upgrade operations detected`)
-  - `sovereign_workbench` integrity check: `assets` holds exact 5 seeded rows, `users_count = 0`
+  - `.\.venv\Scripts\pytest.exe -m "not postgres" -v` (sandboxed unit & ASGI tests): **49 passed, 2 deselected in 4.14s**
+  - `.\.venv\Scripts\pytest.exe -v` (host full suite including isolated PostgreSQL `sovereign_workbench_auth_test` and `sovereign_workbench_audit_test`): **51 passed, 0 failed, 0 skipped in 6.29s**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic`: **All checks passed!** (`0` errors, `46 files already formatted`)
+  - `.\.venv\Scripts\alembic.exe check`: **PASS** (`No new upgrade operations detected.`)
+  - `sovereign_workbench` integrity check: `assets` holds exact 5 seeded rows, `users_count = 0`, `audit_count = 0`
   - Secret scan (`Select-String`) & `.gitignore` check: **PASS** (`0` matches; `.env` and `backend/.venv` ignored)
 - **Known Limitations / Warnings:**
-  - `AuditLog` persistence on login/auth-failure/admin actions is scheduled for Phase 1 Day 5 (`AuditLog` foundation); Day 4 focused on password security, JWT, auth endpoints, RBAC, and machine-scope enforcement.
-  - Self-registration requires non-empty `department`, `name`, `email`, and `password` (`min_length=8`); `role` and `is_active` cannot be supplied on `/api/v1/auth/register`.
-- **Current Blockers:** None blocking Day 5 start.
+  - `AuditLog` immutability is enforced at the API layer (read-only `GET` endpoint only; `DELETE`/`PUT`/`PATCH` return `405`) and SQLAlchemy ORM listener layer (`before_update`, `before_delete`); PostgreSQL role-level `REVOKE UPDATE, DELETE` / trigger restrictions remain for database-level hardening.
+  - Multi-dimensional document authorization helper (`can_access_document_metadata`) is implemented and unit-tested per `ADR-008`, with SQL/pgvector RAG retrieval integration scheduled for Phase 3 Days 15–18.
+- **Current Blockers:** None blocking Day 6 start.
 
 ## Git State
 
-- **Last Successful Git Commit:** `d2f5eae841e906e67339a7ff255f7ea1b4d7e07e` (`feat(auth): implement Argon2id hashing, JWT auth, RBAC, and machine-scope endpoints`)
-- **Last Successful Git Push:** `origin/main` verified at `d2f5eae841e906e67339a7ff255f7ea1b4d7e07e` (plus archival commit for `docs/progress/DAY-04-REPORT.md`)
+- **Last Successful Git Commit:** `8a2be9e3581f75492e65a3696d1c9f952fccab82` (`docs(progress): add Day 04 report and sync repository state`)
+- **Last Successful Git Push:** `origin/main` verified at `8a2be9e3581f75492e65a3696d1c9f952fccab82` (to be updated upon Day 5 commit & push)
 
 ## Exact Next Action
 
-Await ChatGPT and project owner review of `docs/progress/DAY-04-REPORT.md` and authorization for **Phase 1 — Day 5: RBAC permission matrix enforcement, machine isolation hardening, and immutable `AuditLog` service & admin query endpoints**.
+Await ChatGPT and project owner review of `docs/progress/DAY-05-REPORT.md` and authorization for **Phase 1 — Day 6: Deterministic telemetry simulator (`CNC-001`..`MOTOR-001`, 5 sensors, 6 fault scenarios), fault injection API, and telemetry query APIs**.
 
 ## Dependencies Required Before Continuing (Phase 1 Day 3)
 

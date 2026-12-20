@@ -14,6 +14,7 @@ from app.db.session import get_db_dep
 from app.main import create_app
 from app.models.asset import Asset
 from app.models.enums import UserRole
+from app.models.operations import AuditLog
 from app.models.user import User, UserMachineScope
 
 
@@ -91,6 +92,7 @@ class _InMemoryAuthStore:
             for code in ("CNC-001", "CNC-002", "PRESS-001", "PUMP-001", "MOTOR-001")
         }
         self.scopes: list[UserMachineScope] = []
+        self.audit_logs: list[AuditLog] = []
 
 
 class _FakeSession:
@@ -124,6 +126,9 @@ class _FakeSession:
                 obj.asset = asset
                 if obj not in self.store.scopes:
                     self.store.scopes.append(obj)
+            elif isinstance(obj, AuditLog):
+                if obj not in self.store.audit_logs:
+                    self.store.audit_logs.append(obj)
         self._pending.clear()
         for user in self.store.users.values():
             user.machine_scopes = [s for s in self.store.scopes if s.user_id == user.id]
@@ -179,6 +184,9 @@ class _FakeSession:
                 for u in sorted(self.store.users.values(), key=lambda x: x.created_at)
             ]
         return []
+
+    def rollback(self) -> None:
+        self._pending.clear()
 
     def close(self) -> None:
         pass

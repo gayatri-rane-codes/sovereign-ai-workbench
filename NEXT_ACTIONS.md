@@ -24,7 +24,7 @@ Ordered backlog of upcoming engineering tasks. Only tasks verified complete shou
 | P1-D2 | Scaffold FastAPI backend, Pydantic v2 settings, structured logging, SQLAlchemy DB connection, `/health` endpoint, `pytest` setup | High | P1-D1 | FastAPI boots locally, DB health check passes, initial pytest passes, `DAY-02-REPORT.md` pushed | DONE |
 | P1-D3 | Create Alembic migrations, `pgvector` extension, core ORM models, and deterministic asset seeds (`CNC-001`..`MOTOR-001`) | High | P1-D2 | Migrations apply cleanly on empty DB; 5 assets seeded idempotently; tests pass | DONE |
 | P1-D4 | Implement password hashing, JWT auth (`/auth/login`, `/auth/me`), and admin user/machine-scope management | High | P1-D3 | Auth & token expiration/tamper tests pass | DONE |
-| P1-D5 | Implement RBAC (`VIEWER`/`ENGINEER`/`ADMIN`), machine-level isolation, and immutable `AuditLog` foundation | High | P1-D4 | Security tests verify cross-machine denial and audit recording | PENDING |
+| P1-D5 | Implement RBAC (`VIEWER`/`ENGINEER`/`ADMIN`), machine-level isolation, and immutable `AuditLog` foundation | High | P1-D4 | Security tests verify cross-machine denial and audit recording | DONE |
 | P1-D6 | Implement deterministic telemetry simulator (5 assets, 5 sensors, 6 fault scenarios), fault injection API, and telemetry query APIs | High | P1-D5 | All readings tagged simulated; fault injection restricted to authorized roles; tests pass | PENDING |
 | P1-D7 | Phase 1 integration tests, clean DB migration check, and Phase 1 review | High | P1-D6 | Full Phase 1 `pytest` suite passes without skipped/relaxed assertions | PENDING |
 

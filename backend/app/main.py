@@ -9,6 +9,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.api.routes.admin_users import router as admin_users_router
 from app.api.routes.assets import router as assets_router
+from app.api.routes.audit import router as audit_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.health import router as health_router
 from app.core.config import Settings, get_settings, get_settings_dep, redact_database_url
@@ -93,6 +94,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.include_router(auth_router)
     application.include_router(admin_users_router)
     application.include_router(assets_router)
+    application.include_router(audit_router)
     return application
 
 

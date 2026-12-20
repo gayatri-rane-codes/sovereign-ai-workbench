@@ -5,8 +5,9 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.rbac import require_admin
+from app.core.rbac import Capability, require_capability
 from app.db.session import get_db_dep
+from app.models.user import User
 from app.schemas.auth import (
     AdminCreateUserRequest,
     AssignMachineScopesRequest,
@@ -21,11 +22,8 @@ from app.services.auth_service import (
     list_users,
 )
 
-router = APIRouter(
-    prefix="/api/v1/admin/users",
-    tags=["admin-users"],
-    dependencies=[Depends(require_admin)],
-)
+router = APIRouter(prefix="/api/v1/admin/users", tags=["admin-users"])
+_require_user_admin = require_capability(Capability.MANAGE_USERS_AND_SCOPES)
 
 
 @router.post(
@@ -35,11 +33,12 @@ router = APIRouter(
 )
 async def admin_create_user(
     payload: AdminCreateUserRequest,
+    current_admin: User = Depends(_require_user_admin),
     db: Session = Depends(get_db_dep),
 ) -> UserResponse:
     """Create a user with explicit role and machine scopes (ADMIN only)."""
     try:
-        user = create_user_by_admin(db, payload)
+        user = create_user_by_admin(db, payload, actor_user_id=current_admin.id)
     except EmailAlreadyExistsError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except UnknownAssetError as exc:
@@ -53,6 +52,7 @@ async def admin_create_user(
     status_code=status.HTTP_200_OK,
 )
 async def admin_list_users(
+    _current_admin: User = Depends(_require_user_admin),
     db: Session = Depends(get_db_dep),
 ) -> list[UserResponse]:
     """List all platform users and their assigned machine scopes (ADMIN only)."""
@@ -67,11 +67,17 @@ async def admin_list_users(
 async def admin_assign_user_machines(
     user_id: uuid.UUID,
     payload: AssignMachineScopesRequest,
+    current_admin: User = Depends(_require_user_admin),
     db: Session = Depends(get_db_dep),
 ) -> UserResponse:
     """Assign authorized industrial machine scopes to a user (ADMIN only)."""
     try:
-        user = assign_user_machines(db, user_id, payload.machine_ids)
+        user = assign_user_machines(
+            db,
+            user_id,
+            payload.machine_ids,
+            actor_user_id=current_admin.id,
+        )
     except UserNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except UnknownAssetError as exc:

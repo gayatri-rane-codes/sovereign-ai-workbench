@@ -236,3 +236,21 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Initial sandbox ASGI test hit `NoEventLoopError` on `yield` dependency (`CancelScope`) and `BaseHTTPMiddleware`; resolved cleanly via non-generator `get_db_dep` and pure ASGI `_SessionCleanupMiddleware`.
 - **Decisions:** Used existing `User` schema (`0001_initial_schema`) without needing an extra Alembic migration; enforced `extra="forbid"` on public registration to block privilege escalation.
 - **Remaining Work:** Commit, push to `origin/main`, archive `docs/progress/DAY-04-REPORT.md`, and await Day 5 authorization.
+
+---
+
+## 2026-12-20 — Session 8: Phase 1 — Day 5 Execution (RBAC Matrix, Machine Isolation & Audit Logging)
+
+### Entry 1 — Permission Matrix, AuditLog Service, Integration & PostgreSQL Tests
+- **Task Attempted:** Implement the full RBAC `Capability` matrix (`DEVELOPMENT_RULES.md` §3.1) and `ADR-008` `DocumentClassification` policy, persistent `AuditLog` writer with sensitive-data redaction and transaction safety, read-only `GET /api/v1/audit-logs` endpoint (`ADMIN`), and unit + isolated PostgreSQL tests.
+- **Changes Made:** Created `backend/app/schemas/audit.py`, `backend/app/services/audit_service.py`, `backend/app/api/routes/audit.py`, `backend/tests/test_rbac_and_audit.py`, `backend/tests/test_audit_postgres_integration.py`; updated `backend/app/core/rbac.py`, `backend/app/services/auth_service.py`, `backend/app/api/routes/admin_users.py`, `backend/app/main.py`, `backend/tests/test_auth_api.py`, `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `46 files already formatted`
+  - `.\.venv\Scripts\pytest.exe -m "not postgres" -v` (sandbox) -> **49 passed, 2 deselected in 4.14s**
+  - `.\.venv\Scripts\pytest.exe -v` (host full suite including `sovereign_workbench_auth_test` & `sovereign_workbench_audit_test`) -> **51 passed, 0 failed, 0 skipped in 6.29s**
+  - `.\.venv\Scripts\alembic.exe check` -> `No new upgrade operations detected.`
+  - `psql` check on `sovereign_workbench` -> 5 seeded assets preserved, `users_count = 0`, `audit_count = 0`
+- **Results:** All Day 5 objectives implemented and verified end-to-end against PostgreSQL 16 + pgvector without altering development data.
+- **Errors:** Initial `test_audit_postgres_integration.py` hit SQLAlchemy 2.0 autobegin `InvalidRequestError` when opening `pg_db.begin()` after `pg_db.scalar(...)`; fixed by isolating `tx_db` session.
+- **Decisions:** Used `commit=False` for `SUCCESS` audit records inside business mutations (rolling back with failed transactions) and `commit=True` with non-interfering exception guard for `401`/`403` denials.
+- **Remaining Work:** Commit, push to `origin/main`, archive `docs/progress/DAY-05-REPORT.md`, and await Day 6 authorization.
