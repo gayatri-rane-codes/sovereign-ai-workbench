@@ -254,3 +254,22 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Initial `test_audit_postgres_integration.py` hit SQLAlchemy 2.0 autobegin `InvalidRequestError` when opening `pg_db.begin()` after `pg_db.scalar(...)`; fixed by isolating `tx_db` session.
 - **Decisions:** Used `commit=False` for `SUCCESS` audit records inside business mutations (rolling back with failed transactions) and `commit=True` with non-interfering exception guard for `401`/`403` denials.
 - **Remaining Work:** Commit, push to `origin/main`, archive `docs/progress/DAY-05-REPORT.md`, and await Day 6 authorization.
+
+---
+
+## 2026-12-21 — Session 9: Phase 1 — Day 6 Execution (Telemetry Simulator, APIs & Safe Error Handling)
+
+### Entry 1 — Deterministic Telemetry Simulator, Scoped Query/Fault APIs & Request Correlation
+- **Task Attempted:** Reconcile Day 6 prompt focus areas against authoritative `docs/DEVELOPMENT_ROADMAP.md` (`P1-D6`), implement deterministic telemetry simulation (`CNC-001`..`MOTOR-001`, 5 sensors, 6 fault profiles), implement RBAC/machine-isolated telemetry & fault APIs, add `X-Request-ID` correlation + sanitized error handlers, and run full verification.
+- **Changes Made:** Created `backend/app/simulator/{__init__,profiles,generator,service}.py`, `backend/app/schemas/telemetry.py`, `backend/app/api/routes/telemetry.py`, `backend/tests/{test_simulator_and_telemetry_api,test_telemetry_postgres_integration}.py`; updated `backend/app/core/logging.py`, `backend/app/main.py`, `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `54 files already formatted`
+  - `.\.venv\Scripts\pytest.exe -m "not postgres" -v` (sandbox) -> **52 passed, 3 deselected in 5.05s**
+  - `.\.venv\Scripts\pytest.exe -v` (host full suite including `sovereign_workbench_telemetry_test`) -> **55 passed, 0 failed, 0 skipped in 8.56s**
+  - `.\.venv\Scripts\alembic.exe check` -> `No new upgrade operations detected.`
+  - `psql` check on `sovereign_workbench` -> exact 5 seeded assets preserved, `users_count = 0`, `telemetry_count = 0`, `audit_count = 0`
+  - Secret scan & `.gitignore` check -> `0` secrets, `.env` and `backend/.venv` ignored
+- **Results:** All Day 6 roadmap objectives and security-safe error handling verified end-to-end against PostgreSQL 16 + pgvector without altering development data.
+- **Errors:** Initial ASGI test caught `MaintenanceRecord.created_at` missing in in-memory fake fixture and `Starlette` `ServerErrorMiddleware` re-raising `RuntimeError` outside exception handler; resolved cleanly by handling unhandled exceptions inside `_RequestContextAndCleanupMiddleware` and fixing test fixture timestamp.
+- **Decisions:** Followed authoritative `DEVELOPMENT_ROADMAP.md` (`P1-D6`: telemetry simulator, fault injection, and telemetry APIs) while preserving prompt security-safe error handling & request correlation; kept unspecified `Asset` attributes `NULL` per Day 3.
+- **Remaining Work:** Commit, push to `origin/main`, archive `docs/progress/DAY-06-REPORT.md`, and await Day 7 authorization.
