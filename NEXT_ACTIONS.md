@@ -16,7 +16,7 @@ Ordered backlog of upcoming engineering tasks. Only tasks verified complete shou
 
 ---
 
-## Phase 1 — Foundation (Awaiting Project Owner Approval)
+## Phase 1 — Foundation (`COMPLETED AND VERIFIED`)
 
 | Task ID | Description | Priority | Dependencies | Completion Criteria | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -26,7 +26,7 @@ Ordered backlog of upcoming engineering tasks. Only tasks verified complete shou
 | P1-D4 | Implement password hashing, JWT auth (`/auth/login`, `/auth/me`), and admin user/machine-scope management | High | P1-D3 | Auth & token expiration/tamper tests pass | DONE |
 | P1-D5 | Implement RBAC (`VIEWER`/`ENGINEER`/`ADMIN`), machine-level isolation, and immutable `AuditLog` foundation | High | P1-D4 | Security tests verify cross-machine denial and audit recording | DONE |
 | P1-D6 | Implement deterministic telemetry simulator (5 assets, 5 sensors, 6 fault scenarios), fault injection API, and telemetry query APIs | High | P1-D5 | All readings tagged simulated; fault injection restricted to authorized roles; tests pass | DONE |
-| P1-D7 | Phase 1 integration tests, clean DB migration check, and Phase 1 review | High | P1-D6 | Full Phase 1 `pytest` suite passes without skipped/relaxed assertions | PENDING |
+| P1-D7 | Phase 1 integration tests, clean DB migration check, and Phase 1 review | High | P1-D6 | Full Phase 1 `pytest` suite passes without skipped/relaxed assertions | DONE |
 
 ---
 
