@@ -66,17 +66,17 @@ This document tracks key technical and governance decisions throughout the Sover
 
 ## ADR-009: Experimental Verification of Embedding Output Before Fixing `pgvector` Dimension
 - **Date:** 2026-12-15
-- **Status:** Accepted
+- **Status:** Accepted (Live Dimension Observed 2026-12-23: `nomic-embed-text:latest` = `768` floats)
 - **Context:** `DocumentChunk` requires a fixed `vector(N)` column definition in PostgreSQL `pgvector`, and changing vector dimensions after indexing requires table migration and re-embedding.
 - **Decision:** Do not hardcode an unverified embedding dimension in early migrations or schemas; experimentally verify the exact vector length produced by the local `nomic-embed-text` model via Ollama before finalizing the `pgvector` column dimension in Phase 3 Day 15 (or earlier if defined in Phase 1/2).
-- **Consequences:** Prevents dimension-mismatch failures at RAG ingestion/query time and ensures schema accuracy against the live local model runtime.
+- **Consequences:** Prevents dimension-mismatch failures at RAG ingestion/query time and ensures schema accuracy against the live local model runtime. *(Experimental verification on Day 08 against Ollama `0.40.25` confirmed `nomic-embed-text:latest` `/api/embed` returns `768`-dimensional vectors.)*
 
 ## ADR-010: Experimental Verification of Ollama Tool-Calling and Structured Output Strategy
 - **Date:** 2026-12-15
-- **Status:** Accepted
+- **Status:** Accepted (Benchmarked 2026-12-23 on Local `qwen2.5:3b`)
 - **Context:** Small open-weight local models such as `qwen2.5:3b` vary in native tool-calling reliability versus constrained JSON prompting over Ollama's HTTP API.
 - **Decision:** Experimentally benchmark and verify `qwen2.5:3b`'s native tool-calling and structured JSON output reliability against local Ollama during Phase 2 Day 8–11 before locking the ReAct orchestrator's parser/transport strategy. Regardless of format, all tool calls remain validated by Pydantic v2 and enforced by the trusted Python `ToolExecutor`.
-- **Consequences:** Avoids brittle assumptions about 3B model function-calling behavior while preserving strict server-side tool allowlisting and schema enforcement.
+- **Consequences:** Avoids brittle assumptions about 3B model function-calling behavior while preserving strict server-side tool allowlisting and schema enforcement. *(Day 08 live evaluation via `app.ai.evaluation` against Ollama `qwen2.5:3b` recorded **4/4** accurate native tool calls `[6144.67 ms cold, 385.18–497.07 ms warm]` and **4/4** schema-valid & accurate constrained JSON responses `[424.44–543.15 ms]`; both protocols are viable with Pydantic v2 validation inside Python.)*
 
 ## ADR-011: Proposed Frontend Testing Stack (Vitest and React Testing Library)
 - **Date:** 2026-12-15

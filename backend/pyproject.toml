@@ -5,6 +5,7 @@ asyncio_mode = "auto"
 addopts = "-v --strict-markers"
 markers = [
     "postgres: genuine PostgreSQL integration tests requiring a reachable database",
+    "ollama: genuine local Ollama integration tests requiring a reachable Ollama server",
 ]
 
 [tool.ruff]

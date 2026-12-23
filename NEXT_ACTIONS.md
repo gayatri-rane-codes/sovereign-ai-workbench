@@ -30,9 +30,18 @@ Ordered backlog of upcoming engineering tasks. Only tasks verified complete shou
 
 ---
 
+## Phase 2 — Agentic AI (In Progress)
+
+| Task ID | Description | Priority | Dependencies | Completion Criteria | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| P2-D1 | Define `TextGenerationProvider` / `EmbeddingProvider` / future multimodal interfaces, implement `OllamaProvider` (`httpx`), verify `qwen2.5:3b` & `ADR-010` benchmark | High | P1-D7 + Owner Approval | Interfaces & `OllamaProvider` unit + live Ollama tests pass; `ADR-010` evaluated (`DAY-08-REPORT.md`) | DONE |
+| P2-D2 | Implement task-aware `ModelRouter` (`diagnostic_reasoning`, `report_synthesis`, `embedding`), `/system/health` & `/system/sovereignty`, router tests | High | P2-D1 | Router & health/sovereignty endpoints pass mocked and live local checks | PENDING |
+
+---
+
 ## Future Phases (High-Level Queued Milestones)
 
-- **Phase 2 (Days 8–14):** Ollama integration (`qwen2.5:3b`, `nomic-embed-text`), `ModelRouter`, 9-tool read-only registry, ReAct planner (`MAX_ITERATIONS = 5`), RBAC tool locking, prompt-injection defense, security tests.
+- **Phase 2 Remaining (Days 10–14):** 9-tool read-only registry, ReAct planner (`MAX_ITERATIONS = 5`), RBAC tool locking, prompt-injection defense, security tests.
 - **Phase 3 (Days 15–21):** Local RAG pipeline (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`), SHA-256 deduplication, `pgvector` storage, permission-aware retrieval + citations, grounded 7-section diagnostic synthesis, and 15-module React/Vite/Tailwind industrial console.
 - **Phase 4 (Days 22–28):** Frontend polish, comprehensive RBAC/isolation & adversarial prompt-injection tests, RAG grounding evaluation, offline/no-egress verification, integration bugfixing, deployment documentation.
 - **Final Days (Days 29–30):** Full regression & security audit, release commit/push verification, `DAY-30-REPORT.md`.

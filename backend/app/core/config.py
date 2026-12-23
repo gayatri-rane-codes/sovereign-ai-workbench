@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
     OLLAMA_GENERATION_MODEL: str = "qwen2.5:3b"
     OLLAMA_EMBEDDING_MODEL: str = "nomic-embed-text"
+    OLLAMA_CONNECT_TIMEOUT_SECONDS: float = Field(default=5.0, gt=0.0, le=60.0)
+    OLLAMA_REQUEST_TIMEOUT_SECONDS: float = Field(default=60.0, gt=0.0, le=300.0)
 
     # Controlled agent execution guardrails
     AGENT_MAX_ITERATIONS: int = Field(default=5, ge=1, le=5)
@@ -107,10 +109,24 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_local_ollama_url(self) -> "Settings":
-        """Ensure OLLAMA_BASE_URL is a valid HTTP(S) URL."""
-        parsed = urlparse(self.OLLAMA_BASE_URL)
+        """Ensure OLLAMA_BASE_URL is a valid on-premise HTTP(S) URL without secrets."""
+        cleaned = self.OLLAMA_BASE_URL.strip()
+        parsed = urlparse(cleaned)
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             raise ValueError("OLLAMA_BASE_URL must be a valid local HTTP/HTTPS URL.")
+        if parsed.username or parsed.password:
+            raise ValueError("OLLAMA_BASE_URL must not contain embedded credentials.")
+        hostname = (parsed.hostname or "").lower()
+        forbidden_hosts = {
+            "api.openai.com",
+            "api.anthropic.com",
+            "generativelanguage.googleapis.com",
+            "api.cohere.com",
+            "api.mistral.ai",
+        }
+        if hostname in forbidden_hosts:
+            raise ValueError("External cloud AI API endpoints are prohibited.")
+        self.OLLAMA_BASE_URL = cleaned.rstrip("/")
         return self
 
     @property

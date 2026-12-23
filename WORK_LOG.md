@@ -293,3 +293,22 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Fixed one `E501` comment line length issue in `test_phase1_e2e_postgres_integration.py`.
 - **Decisions:** Stopped cleanly after Phase 1 closeout (`P1-D7`); Phase 2 — Day 1 (overall Day 8) awaits explicit project-owner authorization.
 - **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 2 authorization.
+
+---
+
+## 2026-12-23 — Session 11: Phase 2 — Day 1 / Overall Day 08 (Ollama Integration & Provider Architecture)
+
+### Entry 1 — Abstract AI Provider Layer, `OllamaProvider`, ADR-010 Benchmark & Tests
+- **Task Attempted:** Implement `TextGenerationProvider`, `EmbeddingProvider`, and unimplemented future interfaces (`MultimodalVisionProvider`, `OCRProvider`), implement `OllamaProvider` via `httpx` with configurable local base URL/timeouts and safe domain exceptions, verify local Ollama `qwen2.5:3b` and `nomic-embed-text:latest` availability, run live ADR-010 tool-calling vs. structured JSON benchmark, and verify full suite + checks.
+- **Changes Made:** Created `backend/app/ai/{__init__,exceptions,schemas,interfaces,ollama_provider,evaluation}.py`, `backend/tests/{test_ai_providers,test_ollama_live_integration}.py`, and `docs/progress/DAY-08-REPORT.md`; updated `backend/app/core/config.py`, `.env.example`, `backend/pyproject.toml`, `docs/DECISIONS.md`, `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `ollama --version` (`0.40.25`), `ollama list`, `Invoke-RestMethod http://127.0.0.1:11434/api/tags` -> confirmed `qwen2.5:3b` (`3.1B`, `Q4_K_M`, `1.9 GB`, `completion`+`tools`) and `nomic-embed-text:latest` (`137M`, `F16`, `274 MB`, `embedding_length=768`) already installed.
+  - `.\.venv\Scripts\python.exe -m app.ai.evaluation` -> ADR-010 benchmark on live `qwen2.5:3b`: **4/4** native tool calls (`6144.67 ms` cold, `385.18–497.07 ms` warm), **4/4** schema-valid & accurate structured JSON responses (`424.44–543.15 ms`).
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `63 files already formatted`.
+  - `.\.venv\Scripts\pytest.exe -v` (full host suite including live Ollama & 4 PostgreSQL integration tests) -> **63 passed, 0 failed, 0 skipped in 15.49s**.
+  - `.\.venv\Scripts\alembic.exe current` (`0001_initial_schema (head)`) & `.\.venv\Scripts\alembic.exe check` (`No new upgrade operations detected.`).
+  - `psql` on `sovereign_workbench` -> 5 simulated assets intact, `users=0`, `readings=0`, `audits=0`.
+- **Results:** All Day 08 objectives and live ADR-010 / `nomic-embed-text` (`768` dim) verifications passed cleanly.
+- **Errors:** Fixed initial Ruff `S110` (`try-except-pass`), `S101` (`assert` in production code), and `E501` warnings before re-running full suite.
+- **Decisions:** Updated `ADR-009` (`768` dimensions observed on `nomic-embed-text:latest`) and `ADR-010` (both native tool calling and structured JSON schema `4/4` on `qwen2.5:3b`) in `docs/DECISIONS.md`.
+- **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 2 Day 2 (Day 09) authorization.
