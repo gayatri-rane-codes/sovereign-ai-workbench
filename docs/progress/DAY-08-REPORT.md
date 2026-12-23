@@ -106,7 +106,8 @@ Checked against authoritative `docs/DEVELOPMENT_ROADMAP.md` (lines 48–51) and 
 - None.
 
 ## 20. Git Commit Hash & 21. Git Push Verification
-- Implementation commit (`backend/app/ai/`, tests, config/docs updates) and archival commit recorded on `main` and verified against `origin/main` via `git ls-remote origin refs/heads/main`.
+- **Implementation & Report Commit:** `bf783142cb4f5811d3d7f726bb385df2d4eca8dd` (`feat(ai): implement local AI provider interfaces, OllamaProvider, and ADR-010 evaluation`), followed immediately by state-sync commit recording this hash.
+- **Push Verification:** Both commits pushed to `origin/main` and verified via `git ls-remote origin refs/heads/main`.
 
 ## 22. Final Repository State
 - Branch: `main`
