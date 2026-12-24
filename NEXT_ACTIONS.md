@@ -35,7 +35,8 @@ Ordered backlog of upcoming engineering tasks. Only tasks verified complete shou
 | Task ID | Description | Priority | Dependencies | Completion Criteria | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | P2-D1 | Define `TextGenerationProvider` / `EmbeddingProvider` / future multimodal interfaces, implement `OllamaProvider` (`httpx`), verify `qwen2.5:3b` & `ADR-010` benchmark | High | P1-D7 + Owner Approval | Interfaces & `OllamaProvider` unit + live Ollama tests pass; `ADR-010` evaluated (`DAY-08-REPORT.md`) | DONE |
-| P2-D2 | Implement task-aware `ModelRouter` (`diagnostic_reasoning`, `report_synthesis`, `embedding`), `/system/health` & `/system/sovereignty`, router tests | High | P2-D1 | Router & health/sovereignty endpoints pass mocked and live local checks | PENDING |
+| P2-D2 | Implement task-aware `ModelRouter` (`diagnostic_reasoning`, `report_synthesis`, `embedding`), `/system/health` & `/system/sovereignty`, router tests | High | P2-D1 | Router & health/sovereignty endpoints pass mocked and live local checks | DONE |
+| P2-D3 | Implement the 9 allowlisted read-only diagnostic tools, Pydantic v2 parameter schemas, and structured tool outputs | High | P2-D2 | All 9 read-only tools registered, validated, and tested | PENDING |
 
 ---
 

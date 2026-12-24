@@ -312,3 +312,21 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Fixed initial Ruff `S110` (`try-except-pass`), `S101` (`assert` in production code), and `E501` warnings before re-running full suite.
 - **Decisions:** Updated `ADR-009` (`768` dimensions observed on `nomic-embed-text:latest`) and `ADR-010` (both native tool calling and structured JSON schema `4/4` on `qwen2.5:3b`) in `docs/DECISIONS.md`.
 - **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 2 Day 2 (Day 09) authorization.
+
+---
+
+## 2026-12-24 — Session 12: Phase 2 — Day 2 / Overall Day 09 (ModelRouter, Embeddings & System Health/Sovereignty APIs)
+
+### Entry 1 — Task-Aware `ModelRouter`, `/system/health` & `/system/sovereignty`, and Live Tests
+- **Task Attempted:** Implement task-aware `ModelRouter` (`diagnostic_reasoning`, `report_synthesis`, `embedding`), expose authenticated `/system/health` and `/system/sovereignty` (plus `/api/v1/system/*` aliases), write mocked & live integration tests against Ollama + PostgreSQL, and verify full suite & security boundaries.
+- **Changes Made:** Created `backend/app/ai/router.py`, `backend/app/schemas/system.py`, `backend/app/api/routes/system.py`, `backend/tests/{test_model_router_and_system_api,test_router_live_integration}.py`, and `docs/progress/DAY-09-REPORT.md`; updated `backend/app/ai/__init__.py`, `backend/app/main.py`, `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `68 files already formatted`.
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) -> **61 passed, 7 deselected in 5.40s**.
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite including 5 PostgreSQL + 3 live Ollama integration tests) -> **68 passed, 0 failed, 0 skipped in 28.49s**.
+  - `.\.venv\Scripts\alembic.exe current` (`0001_initial_schema (head)`) & `.\.venv\Scripts\alembic.exe check` (`No new upgrade operations detected.`).
+  - `psql` on `sovereign_workbench` -> exact 5 simulated assets intact, `users=0`, `readings=0`, `audits=0`.
+- **Results:** All Phase 2 Day 2 (`P2-D2` / Day 09) requirements implemented and verified end-to-end against live Ollama (`qwen2.5:3b`, `nomic-embed-text:latest`) and PostgreSQL 16 + `pgvector`.
+- **Errors:** Initial `test_live_system_health_and_sovereignty_against_postgres_and_ollama` returned `500` because `_drive_coro` lacked an `asyncio` event loop needed by `httpx.AsyncClient` for real TCP calls to Ollama; resolved by running the async live integration checks via `asyncio.run(...)`. Also fixed `ImportError`/`I001` in `test_model_router_and_system_api.py`.
+- **Decisions:** Exposed `/system/{health,sovereignty}` AND `/api/v1/system/{health,sovereignty}` gated by `Capability.VIEW_SYSTEM_HEALTH` (authorized for `VIEWER`, `ENGINEER`, `ADMIN`; `401` + `AuditLog` for unauthenticated callers), normalizing implicit `:latest` tags in `model_tag_matches` and explicitly keeping `air_gapped_verified=False` and `multimodal_active=False` / `ocr_active=False`.
+- **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 2 Day 3 (Day 10) authorization.

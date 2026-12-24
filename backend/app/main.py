@@ -11,11 +11,13 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.ai import ModelRouter
 from app.api.routes.admin_users import router as admin_users_router
 from app.api.routes.assets import router as assets_router
 from app.api.routes.audit import router as audit_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.health import router as health_router
+from app.api.routes.system import router as system_router
 from app.api.routes.telemetry import router as telemetry_router
 from app.core.config import Settings, get_settings, get_settings_dep, redact_database_url
 from app.core.logging import (
@@ -123,6 +125,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        application.state.model_router = ModelRouter.from_settings(resolved_settings)
         engine = None
         try:
             engine = create_db_engine(resolved_settings.sqlalchemy_database_url)
@@ -227,6 +230,8 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         application.dependency_overrides[get_settings_dep] = _override_settings
 
     application.include_router(health_router)
+    application.include_router(system_router)
+    application.include_router(system_router, prefix="/api/v1")
     application.include_router(auth_router)
     application.include_router(admin_users_router)
     application.include_router(assets_router)
