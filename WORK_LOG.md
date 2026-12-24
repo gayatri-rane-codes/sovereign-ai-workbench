@@ -330,3 +330,21 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Initial `test_live_system_health_and_sovereignty_against_postgres_and_ollama` returned `500` because `_drive_coro` lacked an `asyncio` event loop needed by `httpx.AsyncClient` for real TCP calls to Ollama; resolved by running the async live integration checks via `asyncio.run(...)`. Also fixed `ImportError`/`I001` in `test_model_router_and_system_api.py`.
 - **Decisions:** Exposed `/system/{health,sovereignty}` AND `/api/v1/system/{health,sovereignty}` gated by `Capability.VIEW_SYSTEM_HEALTH` (authorized for `VIEWER`, `ENGINEER`, `ADMIN`; `401` + `AuditLog` for unauthenticated callers), normalizing implicit `:latest` tags in `model_tag_matches` and explicitly keeping `air_gapped_verified=False` and `multimodal_active=False` / `ocr_active=False`.
 - **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 2 Day 3 (Day 10) authorization.
+
+---
+
+## 2026-12-24 — Session 13: Phase 2 — Day 3 / Overall Day 10 (Read-Only 9-Tool Registry & Execution Framework)
+
+### Entry 1 — Allowlisted 9-Tool Registry, Pydantic v2 Schemas, Async `ToolExecutor` & Tests
+- **Task Attempted:** Implement the 9 allowlisted read-only diagnostic tools (`get_machine_status`, `get_latest_sensor_data`, `get_sensor_history`, `get_active_alerts`, `get_machine_events`, `get_error_logs`, `get_maintenance_history`, `get_machine_health`, and Phase 3 stub `search_knowledge_base`), strict `ToolRegistry`, Pydantic v2 input/output schemas, timeout-bounded `ToolExecutor`, and comprehensive unit/security/PostgreSQL tests without crossing into Day 11/12/13 or Phase 3 scope.
+- **Changes Made:** Created `backend/app/agent/{__init__,schemas,registry,tools,executor}.py`, `backend/tests/{test_agent_tool_registry_and_executor,test_agent_tools_postgres_integration}.py`, and `docs/progress/DAY-10-REPORT.md`; updated `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `75 files already formatted`.
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) -> **66 passed, 8 deselected in 5.77s**.
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite including 6 PostgreSQL + 3 live Ollama integration tests) -> **74 passed, 0 failed, 0 skipped in 25.75s**.
+  - `.\.venv\Scripts\alembic.exe current` (`0001_initial_schema (head)`) & `.\.venv\Scripts\alembic.exe check` (`No new upgrade operations detected.`).
+  - `psql` on `sovereign_workbench` -> exact 5 simulated assets intact, `users=0`, `readings=0`, `audits=0`.
+- **Results:** All Phase 2 Day 3 (`P2-D3` / Day 10) requirements implemented and verified end-to-end against PostgreSQL 16 + `pgvector` and real `asyncio.wait_for` preemption.
+- **Errors:** Initial `test_agent_tools_postgres_integration.py` hit `InvalidRequestError` calling `inject_fault_scenario` (which commits) inside `with db.begin():`; fixed by moving `inject_fault_scenario` outside the seed `with db.begin():` context manager. Also fixed `I001` import order in `test_agent_tool_registry_and_executor.py`.
+- **Decisions:** Kept Day 10 strictly read-only (`APPROVED_READ_ONLY_TOOLS`), reused `app.simulator` query services, returned honest `NOT_IMPLEMENTED` on `search_knowledge_base`, and left Day 12 RBAC/user `machine_id` locking cleanly out of premature scope.
+- **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 2 Day 4 (Day 11) authorization.

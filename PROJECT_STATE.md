@@ -1,9 +1,9 @@
 # PROJECT_STATE.md
 
-- **Current Phase:** Phase 2 — Agentic AI (Day 1 of Phase 2)
-- **Current Day:** Day 09 of 30 (`COMPLETED AND VERIFIED`)
-- **Current Task:** Task-aware `ModelRouter` (`diagnostic_reasoning`, `report_synthesis`, `embedding`), authenticated `/system/health` & `/system/sovereignty` endpoints, and mocked + live local integration tests
-- **Current Implementation Status:** Phase 2 Day 2 (Day 09) completed and verified against live local Ollama (`qwen2.5:3b`, `nomic-embed-text:latest`) and PostgreSQL 16 + `pgvector` (`68 passed, 0 failed, 0 skipped`, `ruff` clean); awaiting ChatGPT and project owner review before Day 10 authorization.
+- **Current Phase:** Phase 2 — Agentic AI (Day 3 of Phase 2)
+- **Current Day:** Day 10 of 30 (`COMPLETED AND VERIFIED`)
+- **Current Task:** Allowlisted 9-tool read-only diagnostic registry (`ToolRegistry`), Pydantic v2 input/output contracts, async timeout-bounded `ToolExecutor`, and PostgreSQL + unit/security tests
+- **Current Implementation Status:** Phase 2 Day 3 (Day 10) completed and verified against PostgreSQL 16 + `pgvector` and local Ollama (`74 passed, 0 failed, 0 skipped`, `ruff` clean); awaiting ChatGPT and project owner review before Day 11 authorization.
 
 ## Subtasks Status
 
@@ -23,10 +23,11 @@
 - [x] Phase 1 Day 6 — Telemetry Simulator, APIs & Safe Error Handling: Implemented deterministic SHA-256 telemetry simulator (`CNC-001`..`MOTOR-001`, 5 sensors, 6 fault scenarios), RBAC/machine-isolated `/status`, `/telemetry/{latest,history,simulate}`, `/alerts`, `/events`, `/error-logs`, `/maintenance`, and `/faults{,/reset}` APIs with explicit `is_simulated`/`data_origin: "SIMULATED"` labels, request ID correlation, and sanitized 422/500 error handlers; verified 55 pytest tests (including isolated PostgreSQL `sovereign_workbench_telemetry_test`) + Ruff + Alembic (`e11e91bf`, `f43485aa`)
 - [x] Phase 1 Day 7 — Integration Verification, Clean Migration Check & Phase 1 Closeout: Verified live Docker `sovereign_workbench_postgres` health, clean empty-DB `upgrade -> metadata parity -> pgvector -> downgrade base -> upgrade head -> idempotent seed` lifecycle (`sovereign_workbench_phase1_e2e_test`), live `/health` & `/health/db` + E2E cross-subsystem flow, and full unfiltered `pytest -v` (`56 passed, 0 failed, 0 skipped in 11.53s`) (`cc092796`)
 - [x] Phase 2 Day 1 (Day 08) — Ollama Integration & Model Provider Architecture: Implemented `TextGenerationProvider`, `EmbeddingProvider`, and unimplemented future `MultimodalVisionProvider`/`OCRProvider` interfaces; built `OllamaProvider` via `httpx` with timeouts & domain exceptions; added local-only config guardrails; verified live `qwen2.5:3b` & `nomic-embed-text` (`768` dim) and completed `ADR-010` evaluation (`4/4` native tools & `4/4` structured JSON); full `pytest -v` (`63 passed, 0 failed, 0 skipped`) + Ruff clean (`bf783142`, `1e08f322`)
-- [x] Phase 2 Day 2 (Day 09) — ModelRouter, Embeddings Wiring & System Health/Sovereignty APIs: Implemented task-aware `ModelRouter` (`diagnostic_reasoning`, `report_synthesis`, `embedding`) with implicit `:latest` tag normalization & `ProviderCapabilityNotImplementedError` on future multimodal/OCR tasks; exposed authenticated `/system/health` & `/system/sovereignty` (plus `/api/v1/system/*`) reporting real DB + Ollama + model availability and truthful local/read-only boundaries (`air_gapped_verified=False`, `multimodal_active=False`); full `pytest -v` (`68 passed, 0 failed, 0 skipped`) + Ruff clean
+- [x] Phase 2 Day 2 (Day 09) — ModelRouter, Embeddings Wiring & System Health/Sovereignty APIs: Implemented task-aware `ModelRouter` (`diagnostic_reasoning`, `report_synthesis`, `embedding`) with implicit `:latest` tag normalization & `ProviderCapabilityNotImplementedError` on future multimodal/OCR tasks; exposed authenticated `/system/health` & `/system/sovereignty` (plus `/api/v1/system/*`) reporting real DB + Ollama + model availability and truthful local/read-only boundaries (`air_gapped_verified=False`, `multimodal_active=False`); full `pytest -v` (`68 passed, 0 failed, 0 skipped`) + Ruff clean (`38f38481`, `cb0029d3`)
+- [x] Phase 2 Day 3 (Day 10) — Read-Only 9-Tool Registry & Execution Framework: Implemented `ToolRegistry` restricted strictly to `APPROVED_READ_ONLY_TOOLS` (all 8 operational telemetry/health tools + `search_knowledge_base` Phase 3 stub), strict Pydantic v2 argument/output schemas (`extra="forbid"`), and timeout-bounded async `ToolExecutor` (`AGENT_TOOL_TIMEOUT_SECONDS=15`) with secret-safe error handling; verified 74 unfiltered pytest tests (including PostgreSQL + real `asyncio.wait_for` preemption) + Ruff + Alembic clean
 
 ### Incomplete Subtasks
-- [ ] Phase 2 Day 3 (Day 10 of 30): Awaiting review and project owner authorization (9-tool read-only diagnostic registry & execution framework)
+- [ ] Phase 2 Day 4 (Day 11 of 30): Awaiting review and project owner authorization (Bounded ReAct diagnostic planner `MAX_ITERATIONS = 5`, safe traces & session persistence)
 
 ## Workspace & Module State
 
@@ -46,6 +47,7 @@
   - `backend/app/api/routes/auth.py`, `admin_users.py`, `assets.py`, `audit.py`, `telemetry.py`, `system.py`
   - `backend/app/simulator/` (`__init__.py`, `profiles.py`, `generator.py`, `service.py`)
   - `backend/app/ai/` (`__init__.py`, `exceptions.py`, `schemas.py`, `interfaces.py`, `ollama_provider.py`, `evaluation.py`, `router.py`)
+  - `backend/app/agent/` (`__init__.py`, `schemas.py`, `registry.py`, `tools.py`, `executor.py`)
   - `backend/app/schemas/health.py`, `telemetry.py`, `system.py` (`HealthResponse`, `DatabaseHealthResponse`, telemetry/alert/event/fault & system health/sovereignty schemas)
   - `backend/app/api/routes/health.py` (`/health`, `/health/db`)
   - `backend/app/models/` (`enums.py`, `user.py`, `asset.py`, `telemetry.py`, `operations.py`, `__init__.py` — all 9 ORM models)
@@ -151,7 +153,17 @@
 - `backend/tests/test_router_live_integration.py`
 - `docs/progress/DAY-09-REPORT.md`
 
-### Files Modified (Day 2–Day 9)
+### Files Created (Day 10)
+- `backend/app/agent/__init__.py`
+- `backend/app/agent/schemas.py`
+- `backend/app/agent/registry.py`
+- `backend/app/agent/tools.py`
+- `backend/app/agent/executor.py`
+- `backend/tests/test_agent_tool_registry_and_executor.py`
+- `backend/tests/test_agent_tools_postgres_integration.py`
+- `docs/progress/DAY-10-REPORT.md`
+
+### Files Modified (Day 2–Day 10)
 - `backend/app/ai/__init__.py` (Day 9 `ModelRouter` exports)
 - `backend/app/db/base.py` (Day 3 naming conventions)
 - `backend/app/db/session.py` (Day 4 non-generator `get_db_dep`)
@@ -170,39 +182,38 @@
 - `NEXT_ACTIONS.md`
 
 ### Files Still Pending
-- Read-only 9-tool registry & execution framework (`backend/app/agent/` — Phase 2 Day 10)
-- ReAct planner (`MAX_ITERATIONS=5`), RBAC tool locking & prompt-injection defense (`backend/app/agent/` — Phase 2 Days 11–14)
+- Bounded ReAct planner (`MAX_ITERATIONS=5`), RBAC tool locking & prompt-injection defense (`backend/app/agent/` — Phase 2 Days 11–14)
 - Local RAG pipeline (`backend/app/knowledge_base/` — Phase 3 Days 15–19)
 - Frontend SCADA console (`frontend/` — Phase 3 Days 20–21)
 
 ## Verification & Test Status
 
 - **Tests Executed:**
-  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandboxed unit & ASGI tests): **61 passed, 7 deselected in 5.40s**
-  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 5 PostgreSQL integration tests, and 3 live local Ollama integration checks): **68 passed, 0 failed, 0 skipped in 28.49s**
-  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic`: **All checks passed!** (`0` errors, `68 files already formatted`)
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandboxed unit & ASGI tests): **66 passed, 8 deselected in 5.77s**
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 6 PostgreSQL integration tests, and 3 live local Ollama checks): **74 passed, 0 failed, 0 skipped in 25.75s**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic`: **All checks passed!** (`0` errors, `75 files already formatted`)
   - `.\.venv\Scripts\alembic.exe current` & `alembic check`: **PASS** (`0001_initial_schema (head)`, `No new upgrade operations detected.`)
   - Live `ADR-010` `qwen2.5:3b` benchmark (`python -m app.ai.evaluation`): **4/4** native tool-calling accurate, **4/4** structured JSON schema-valid & accurate
   - `sovereign_workbench` integrity check: `assets` holds exact 5 simulated rows, `users=0`, `readings=0`, `audits=0`
   - Secret scan (`Select-String`) & `.gitignore` check: **PASS** (`0` secrets; `.env` and `backend/.venv` ignored)
 - **Known Limitations / Warnings:**
-  - `MultimodalVisionProvider` and `OCRProvider` remain unimplemented abstract interfaces (`is_implemented = False`) per `ADR-002`; `ModelRouter` raises `ProviderCapabilityNotImplementedError` for `OCR` / `IMAGE_UNDERSTANDING`.
+  - `ToolExecutor` enforces allowlist, schema validation, and timeouts in Day 10; authenticated `User` RBAC & server-side `target_machine_id` locking inside agent execution are scheduled for Phase 2 Day 5 (Day 12).
+  - `search_knowledge_base` returns an explicit `NOT_IMPLEMENTED` Phase 3 placeholder until RAG indexing and retrieval are built in Days 15–18.
+  - `MultimodalVisionProvider` and `OCRProvider` remain unimplemented (`is_implemented = False`) per `ADR-002`.
   - `/system/sovereignty` reports `air_gapped_verified = False` until physical/firewall zero-egress verification is executed in Phase 4 (Day 26).
-  - Simulator ticks advance deterministically on API invocation (`/faults`, `/faults/reset`, `/telemetry/simulate`) rather than an autonomous background daemon.
   - `AuditLog` immutability is enforced at API (`GET`-only) and SQLAlchemy ORM listener layers (`before_update`, `before_delete`); PostgreSQL role-level `REVOKE UPDATE, DELETE` / triggers remain future DB-level hardening.
-  - Multi-dimensional document authorization helper (`can_access_document_metadata`) is unit-tested per `ADR-008`, with SQL/pgvector RAG retrieval integration scheduled for Phase 3 (Days 15–18).
   - Static `Asset` catalog columns remain `NULL` in `sovereign_workbench` until authoritative specs are provided (no fabrication).
   - Docker Desktop `docker_data.vhdx` remains on `C:\` (`10.04 GB` free vs `E:\` `123.42 GB` free).
-- **Current Blockers:** None blocking Phase 2 Day 3 (Day 10) start.
+- **Current Blockers:** None blocking Phase 2 Day 4 (Day 11) start.
 
 ## Git State
 
-- **Last Successful Git Commit:** `38f38481523780dbce5c37f2b62525cc1d28f13d` (`feat(ai): implement task-aware ModelRouter and system health/sovereignty APIs`)
-- **Last Successful Git Push:** `origin/main` synced (archival SHA update follows)
+- **Last Successful Git Commit:** `cb0029d387113412e2ea659fbd8f9bbb9efb388a` (`docs(progress): record Day 09 commit hash and sync state`)
+- **Last Successful Git Push:** `origin/main` verified at `cb0029d387113412e2ea659fbd8f9bbb9efb388a` (Day 10 commits pending)
 
 ## Exact Next Action
 
-Await ChatGPT and project owner review of `docs/progress/DAY-09-REPORT.md` and explicit authorization to begin **Phase 2 — Day 3 (Day 10 of 30): Read-Only 9-Tool Registry & Execution Framework**.
+Await ChatGPT and project owner review of `docs/progress/DAY-10-REPORT.md` and explicit authorization to begin **Phase 2 — Day 4 (Day 11 of 30): Bounded ReAct Diagnostic Planner (`MAX_ITERATIONS = 5`), Safe Execution Traces & Session Persistence**.
 
 ## Runtime Prerequisites (Phase 2)
 
