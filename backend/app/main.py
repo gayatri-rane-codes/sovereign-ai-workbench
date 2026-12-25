@@ -16,6 +16,7 @@ from app.api.routes.admin_users import router as admin_users_router
 from app.api.routes.assets import router as assets_router
 from app.api.routes.audit import router as audit_router
 from app.api.routes.auth import router as auth_router
+from app.api.routes.diagnostics import router as diagnostics_router
 from app.api.routes.health import router as health_router
 from app.api.routes.system import router as system_router
 from app.api.routes.telemetry import router as telemetry_router
@@ -237,4 +238,5 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.include_router(assets_router)
     application.include_router(audit_router)
     application.include_router(telemetry_router)
+    application.include_router(diagnostics_router)
     return application

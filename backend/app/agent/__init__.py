@@ -1,6 +1,12 @@
 """Controlled agent read-only diagnostic tool registry and execution framework."""
 
 from app.agent.executor import ToolExecutionContext, ToolExecutor
+from app.agent.planner import (
+    MAX_ITERATIONS,
+    BoundedReActPlanner,
+    PlannerExecutionResult,
+    SafeTraceRecord,
+)
 from app.agent.registry import (
     APPROVED_READ_ONLY_TOOLS,
     ToolDefinition,
@@ -26,6 +32,7 @@ from app.agent.tools import AssetNotFoundError, create_default_tool_registry
 __all__ = [
     "APPROVED_READ_ONLY_TOOLS",
     "AssetNotFoundError",
+    "BoundedReActPlanner",
     "GetActiveAlertsInput",
     "GetErrorLogsInput",
     "GetLatestSensorDataInput",
@@ -34,6 +41,9 @@ __all__ = [
     "GetMachineStatusInput",
     "GetMaintenanceHistoryInput",
     "GetSensorHistoryInput",
+    "MAX_ITERATIONS",
+    "PlannerExecutionResult",
+    "SafeTraceRecord",
     "SearchKnowledgeBaseInput",
     "ToolDefinition",
     "ToolExecutionContext",

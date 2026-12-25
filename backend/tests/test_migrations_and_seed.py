@@ -27,11 +27,11 @@ def _make_offline_alembic_config(output_buffer: StringIO) -> Config:
 
 
 def test_alembic_has_single_initial_head_revision() -> None:
-    """Alembic script directory resolves cleanly with 0001_initial_schema at head."""
+    """Alembic script directory resolves cleanly with 0002_diagnostic_sessions at head."""
     cfg = Config(str(BACKEND_DIR / "alembic.ini"))
     cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
     script_dir = ScriptDirectory.from_config(cfg)
-    assert script_dir.get_heads() == ["0001_initial_schema"]
+    assert script_dir.get_heads() == ["0002_diagnostic_sessions"]
 
 
 def test_alembic_offline_upgrade_and_downgrade_sql(capsys: pytest.CaptureFixture[str]) -> None:
@@ -51,16 +51,20 @@ def test_alembic_offline_upgrade_and_downgrade_sql(capsys: pytest.CaptureFixture
         "error_logs",
         "maintenance_records",
         "audit_logs",
+        "diagnostic_sessions",
+        "diagnostic_traces",
     ):
         assert f"CREATE TABLE {table_name}" in upgrade_sql
     assert "uq_user_machine_scopes_user_asset" in upgrade_sql
     assert "test_pass" not in upgrade_sql
 
     down_cfg = _make_offline_alembic_config(StringIO())
-    command.downgrade(down_cfg, "0001_initial_schema:base", sql=True)
+    command.downgrade(down_cfg, "0002_diagnostic_sessions:base", sql=True)
     downgrade_sql = capsys.readouterr().out
 
     for table_name in (
+        "diagnostic_traces",
+        "diagnostic_sessions",
         "audit_logs",
         "maintenance_records",
         "error_logs",

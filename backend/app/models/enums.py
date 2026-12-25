@@ -55,3 +55,13 @@ class MaintenanceStatus(StrEnum):
     IN_PROGRESS = "IN_PROGRESS"
     COMPLETED = "COMPLETED"
     CANCELLED = "CANCELLED"
+
+
+class DiagnosticSessionStatus(StrEnum):
+    """Lifecycle states for bounded agentic diagnostic sessions."""
+
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    MAX_ITERATIONS_REACHED = "MAX_ITERATIONS_REACHED"

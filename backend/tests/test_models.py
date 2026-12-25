@@ -8,6 +8,8 @@ from app.models import (
     Alert,
     Asset,
     AuditLog,
+    DiagnosticSession,
+    DiagnosticTrace,
     ErrorLog,
     MachineEvent,
     MaintenanceRecord,
@@ -27,12 +29,14 @@ EXPECTED_TABLES = {
     "error_logs",
     "maintenance_records",
     "audit_logs",
+    "diagnostic_sessions",
+    "diagnostic_traces",
 }
 
 
 def test_all_nine_orm_models_importable_and_registered() -> None:
-    """All 9 ORM models import cleanly and register in Base.metadata."""
-    assert len(EXPECTED_TABLES) == 9
+    """All core + Day 11 ORM models import cleanly and register in Base.metadata."""
+    assert len(EXPECTED_TABLES) == 11
     assert set(Base.metadata.tables.keys()) == EXPECTED_TABLES
     for model_cls in (
         User,
@@ -44,6 +48,8 @@ def test_all_nine_orm_models_importable_and_registered() -> None:
         ErrorLog,
         MaintenanceRecord,
         AuditLog,
+        DiagnosticSession,
+        DiagnosticTrace,
     ):
         assert model_cls.__name__ in models_pkg.__all__
 

@@ -1,8 +1,10 @@
 """SQLAlchemy ORM model registry for Sovereign AI Workbench."""
 
 from app.models.asset import Asset
+from app.models.diagnostic import DiagnosticSession, DiagnosticTrace
 from app.models.enums import (
     AlertStatus,
+    DiagnosticSessionStatus,
     FaultScenario,
     MaintenanceStatus,
     SensorType,
@@ -24,6 +26,9 @@ __all__ = [
     "AlertStatus",
     "Asset",
     "AuditLog",
+    "DiagnosticSession",
+    "DiagnosticSessionStatus",
+    "DiagnosticTrace",
     "ErrorLog",
     "FaultScenario",
     "MachineEvent",

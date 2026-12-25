@@ -348,3 +348,21 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Initial `test_agent_tools_postgres_integration.py` hit `InvalidRequestError` calling `inject_fault_scenario` (which commits) inside `with db.begin():`; fixed by moving `inject_fault_scenario` outside the seed `with db.begin():` context manager. Also fixed `I001` import order in `test_agent_tool_registry_and_executor.py`.
 - **Decisions:** Kept Day 10 strictly read-only (`APPROVED_READ_ONLY_TOOLS`), reused `app.simulator` query services, returned honest `NOT_IMPLEMENTED` on `search_knowledge_base`, and left Day 12 RBAC/user `machine_id` locking cleanly out of premature scope.
 - **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 2 Day 4 (Day 11) authorization.
+
+---
+
+## 2026-12-25 — Session 14: Phase 2 — Day 4 / Overall Day 11 (Bounded ReAct Diagnostic Planner, Safe Traces & Session Persistence)
+
+### Entry 1 — Bounded ReAct Planner (`MAX_ITERATIONS = 5`), Safe Operational Traces, Alembic `0002` & Session APIs
+- **Task Attempted:** Implement `BoundedReActPlanner` enforcing `MAX_ITERATIONS = 5`, zero-CoT sanitized `DiagnosticTrace` recording, persistent `DiagnosticSession` & `DiagnosticTrace` ORM models (`0002_diagnostic_sessions`), 7-section `DiagnosticReport` (`ADR-005`), RBAC/machine-isolated `POST`/`GET /api/v1/diagnostic-sessions`, and comprehensive unit/PostgreSQL/live Ollama tests.
+- **Changes Made:** Created `backend/app/models/diagnostic.py`, `backend/alembic/versions/0002_diagnostic_sessions.py`, `backend/app/schemas/diagnostic.py`, `backend/app/agent/planner.py`, `backend/app/services/diagnostic_service.py`, `backend/app/api/routes/diagnostics.py`, `backend/tests/{test_react_planner_and_sessions,test_diagnostic_sessions_postgres_integration}.py`, and `docs/progress/DAY-11-REPORT.md`; updated `backend/app/models/{__init__,enums}.py`, `backend/app/agent/__init__.py`, `backend/app/main.py`, `backend/tests/{test_migrations_and_seed,test_models}.py`, `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `83 files already formatted`.
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) -> **71 passed, 10 deselected in 3.26s**.
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 8 PostgreSQL tests, and 4 live Ollama tests) -> **81 passed, 0 failed, 0 skipped in 23.62s**.
+  - `.\.venv\Scripts\alembic.exe current` (`0002_diagnostic_sessions (head)`) & `alembic check` (`No new upgrade operations detected.`).
+  - `psql` on `sovereign_workbench` -> exact 5 simulated assets intact, `users=0`, `readings=0`, `diag_sessions=0`, `audits=0`.
+- **Results:** All Phase 2 Day 4 (`P2-D4` / Day 11) deliverables verified end-to-end against PostgreSQL 16 + `pgvector` and local Ollama `qwen2.5:3b`.
+- **Errors:** Fixed test-harness abstract `list_models` stub, `async def _override_db` for socket-free sandbox `_drive_coro`, and out-of-transaction `inject_fault_scenario` sequencing in PostgreSQL E2E tests.
+- **Decisions:** Enforced `MAX_ITERATIONS = 5` strictly in `BoundedReActPlanner`, stripped all private CoT/secrets before trace/report serialization, added clean `0002_diagnostic_sessions` additive migration without touching `0001_initial_schema`, and kept Day 12 internal `ToolExecutor` RBAC/machine binding cleanly separate.
+- **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 2 Day 5 (Day 12) authorization.
