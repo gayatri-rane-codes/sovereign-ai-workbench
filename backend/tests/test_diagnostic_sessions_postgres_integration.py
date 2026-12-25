@@ -50,7 +50,6 @@ class _PostgresScriptedProvider(TextGenerationProvider):
     async def health_check(self) -> ProviderHealthStatus:
         return ProviderHealthStatus(
             provider=self.provider_name,
-            base_url="http://127.0.0.1:11434",
             reachable=True,
             installed_models=["qwen2.5:3b"],
             detail="OK",

@@ -81,8 +81,8 @@ Checked against authoritative `docs/DEVELOPMENT_ROADMAP.md` (`P2-D4`, lines 73�
 ## 15. Commands Executed & 16. Actual Test Results
 - `.\.venv\Scripts\ruff.exe check app tests alembic` — **PASS** (`All checks passed!`)
 - `.\.venv\Scripts\ruff.exe format --check app tests alembic` — **PASS** (`83 files already formatted`)
-- `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) — **PASS** (`71 passed, 10 deselected in 3.26s`)
-- `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across all unit, ASGI, 8 PostgreSQL tests, and 4 live Ollama tests including `test_diagnostic_sessions_clean_migration_and_postgresql_persistence` and `test_bounded_planner_live_ollama_and_postgresql_e2e`) — **PASS (`81 passed, 0 failed, 0 skipped in 23.62s`)**
+- `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) — **PASS** (`71 passed, 10 deselected in 3.29s` after post-review fix)
+- `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across all unit, ASGI, 8 PostgreSQL tests, and 4 live Ollama tests including `test_diagnostic_sessions_clean_migration_and_postgresql_persistence` and `test_bounded_planner_live_ollama_and_postgresql_e2e`) — **PASS (`81 passed, 0 failed, 0 skipped in 27.90s` after post-review fix)**
 - `.\.venv\Scripts\alembic.exe current` & `alembic check` — **PASS** (`0002_diagnostic_sessions (head)`, `No new upgrade operations detected.`)
 - `docker exec sovereign_workbench_postgres psql -U workbench_app -d sovereign_workbench ...` — **PASS** (`assets=5, users=0, readings=0, diag_sessions=0, audits=0`)
 - Secret scan (`Select-String`) & `git check-ignore -v .env backend\.venv` — **PASS** (`0` secrets leaked; `.env` & `backend/.venv` ignored)
@@ -92,6 +92,7 @@ Checked against authoritative `docs/DEVELOPMENT_ROADMAP.md` (`P2-D4`, lines 73�
   1. `_ScriptedTextProvider` / `_PostgresScriptedProvider` lacked required `list_models` abstract method on `TextGenerationProvider` (`TypeError` fixed).
   2. Test dependency override `_override_db` needed `async def` to avoid `NoEventLoopError` under the synchronous ASGI test driver inside Windows sandbox (`500 -> 401/201` resolved cleanly).
   3. Initial PostgreSQL test setup called `inject_fault_scenario` (which commits) inside `with db.begin():` (`InvalidRequestError` fixed by calling it immediately outside the seed transaction).
+  4. Post-completion Pylance review identified unexpected `base_url` keyword arguments passed to `ProviderHealthStatus(...)` (`extra="forbid"`) inside unused test mock `health_check()` methods (`test_diagnostic_sessions_postgres_integration.py:53` and `test_react_planner_and_sessions.py:104`); removed both invalid arguments and verified runtime `ProviderHealthStatus` construction, Ruff checks, and all `81` pytest tests pass cleanly.
 
 ## 19. Known Limitations & 20. Outstanding Blockers
 - **Outstanding Blockers:** None.
