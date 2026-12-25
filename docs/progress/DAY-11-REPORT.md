@@ -101,7 +101,7 @@ Checked against authoritative `docs/DEVELOPMENT_ROADMAP.md` (`P2-D4`, lines 73â€
   - `search_knowledge_base` remains `NOT_IMPLEMENTED` until Phase 3 (`Days 15â€“18`).
 
 ## 21. Git Commit Hash & 22. Remote Push Verification
-- **Implementation Commit:** `[recorded in state-sync commit]`
+- **Implementation Commit:** `ec39a9cbed1d85f2ca4fef58aab5ba98697da690` (`feat(agent): implement bounded ReAct planner, safe traces, and diagnostic sessions`), followed immediately by archival state-sync commit.
 - **Push Verification:** Pushed to `origin/main` and verified via `git ls-remote origin refs/heads/main`.
 
 ## 23. Final Repository State
