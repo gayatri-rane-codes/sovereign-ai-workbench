@@ -366,3 +366,21 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Fixed test-harness abstract `list_models` stub, `async def _override_db` for socket-free sandbox `_drive_coro`, and out-of-transaction `inject_fault_scenario` sequencing in PostgreSQL E2E tests.
 - **Decisions:** Enforced `MAX_ITERATIONS = 5` strictly in `BoundedReActPlanner`, stripped all private CoT/secrets before trace/report serialization, added clean `0002_diagnostic_sessions` additive migration without touching `0001_initial_schema`, and kept Day 12 internal `ToolExecutor` RBAC/machine binding cleanly separate.
 - **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 2 Day 5 (Day 12) authorization.
+
+---
+
+## 2026-12-26 — Session 15: Phase 2 — Day 5 / Overall Day 12 (RBAC-Aware Tool Execution, Target-Machine Locking & Per-Tool Audit Enforcement)
+
+### Entry 1 — Server-Bound User/Machine Context in `ToolExecutor`, LLM Pivot Prevention & Comprehensive Audit Persistence
+- **Task Attempted:** Bind `current_user` and server-locked `target_machine_id` inside `ToolExecutionContext` outside LLM control, enforce per-tool RBAC `Capability` permissions, reject cross-machine LLM `machine_id` overrides, write `AuditLog` entries for every execution and denial, and prove end-to-end security with unit and live PostgreSQL integration tests.
+- **Changes Made:** Updated `backend/app/agent/{schemas,registry,tools,executor,planner}.py`, `backend/app/services/diagnostic_service.py`, and existing Day 10/11 test fixtures (`test_agent_tool_registry_and_executor.py`, `test_agent_tools_postgres_integration.py`, `test_react_planner_and_sessions.py`); created `backend/tests/{test_rbac_tool_execution_and_isolation,test_rbac_tool_execution_postgres_integration}.py` and `docs/progress/DAY-12-REPORT.md`; updated `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `85 files already formatted`.
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) -> **75 passed, 11 deselected in 7.08s**.
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 9 PostgreSQL integration tests, and 4 live Ollama E2E tests) -> **86 passed, 0 failed, 0 skipped in 54.70s**.
+  - `.\.venv\Scripts\alembic.exe current` (`0002_diagnostic_sessions (head)`) & `alembic check` (`No new upgrade operations detected.`).
+  - `psql` on `sovereign_workbench` -> exact 5 simulated assets intact, `users=0`, `readings=0`, `diag_sessions=0`, `audits=0`.
+- **Results:** All Phase 2 Day 5 (`P2-D5` / Day 12) requirements implemented and verified cleanly without touching Day 13 prompt-injection defense scope.
+- **Errors:** Fixed initial Ruff `I001`/`F401`/`E501` items in `tools.py` & `test_agent_tool_registry_and_executor.py` before re-running full suite (`86 passed`).
+- **Decisions:** Enforced fail-closed `ToolExecutor` execution when user context or locked target machine is absent/inactive/unauthorized, mapped explicit `Capability` per tool on `ToolDefinition`, rejected all cross-machine LLM `machine_id` arguments even for multi-machine users/admins, and persisted immutable `AuditLog` entries for every tool execution outcome and denial.
+- **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 2 Day 6 (Day 13) authorization.

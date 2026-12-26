@@ -38,7 +38,8 @@ Ordered backlog of upcoming engineering tasks. Only tasks verified complete shou
 | P2-D2 | Implement task-aware `ModelRouter` (`diagnostic_reasoning`, `report_synthesis`, `embedding`), `/system/health` & `/system/sovereignty`, router tests | High | P2-D1 | Router & health/sovereignty endpoints pass mocked and live local checks | DONE |
 | P2-D3 | Implement the 9 allowlisted read-only diagnostic tools, Pydantic v2 parameter schemas, and structured tool outputs | High | P2-D2 | All 9 read-only tools registered, validated, and tested | DONE |
 | P2-D4 | Implement bounded ReAct diagnostic planner (`MAX_ITERATIONS = 5`), safe execution traces, and session persistence | High | P2-D3 | Bounded ReAct loop and session trace tests pass | DONE |
-| P2-D5 | Implement RBAC-aware `ToolExecutor`, target-machine locking inside agent execution, and per-tool audit enforcement | High | P2-D4 | Unauthorized/cross-machine tool attempts blocked and audited | PENDING |
+| P2-D5 | Implement RBAC-aware `ToolExecutor`, target-machine locking inside agent execution, and per-tool audit enforcement | High | P2-D4 | Unauthorized/cross-machine tool attempts blocked and audited | DONE |
+| P2-D6 | Implement prompt-injection defenses, untrusted content wrappers, and sanitization across agent/log inputs | High | P2-D5 | Adversarial payload tests pass cleanly | PENDING |
 
 ---
 

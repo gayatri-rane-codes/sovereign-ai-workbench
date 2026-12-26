@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.agent.schemas import ToolExecutionStatus
+from app.core.rbac import Capability
 
 APPROVED_READ_ONLY_TOOLS: frozenset[str] = frozenset(
     {
@@ -50,6 +51,7 @@ class ToolDefinition:
     args_schema: type[BaseModel]
     handler: ToolHandler
     read_only: bool = True
+    required_capability: Capability = Capability.RUN_AGENTIC_DIAGNOSTICS
 
     def to_ollama_function(self) -> dict[str, Any]:
         """Export tool specification in Ollama/OpenAI JSON Schema function format."""

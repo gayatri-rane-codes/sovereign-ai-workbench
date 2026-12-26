@@ -24,6 +24,11 @@ MachineIdStr = Annotated[
 ]
 
 
+def is_valid_machine_id_format(value: str) -> bool:
+    """Return True when value matches the strict uppercase machine_id format."""
+    return bool(_MACHINE_ID_PATTERN.match(value.strip()))
+
+
 def _validate_machine_id(value: str) -> str:
     cleaned = value.strip()
     if not _MACHINE_ID_PATTERN.match(cleaned):

@@ -79,6 +79,9 @@ def test_nine_tools_against_postgresql_and_real_asyncio_timeout() -> None:
 
                     cnc_asset = db.scalar(select(Asset).where(Asset.asset_id == "CNC-001"))
                     assert cnc_asset is not None
+                    from app.models.user import UserMachineScope
+
+                    db.add(UserMachineScope(user_id=engineer_id, asset_id=cnc_asset.id))
                     db.add(
                         MaintenanceRecord(
                             asset_id=cnc_asset.id,
@@ -105,7 +108,13 @@ def test_nine_tools_against_postgresql_and_real_asyncio_timeout() -> None:
 
             async def _exercise_pg_and_timeout() -> None:
                 with session_factory() as read_db:
-                    ctx = ToolExecutionContext(db=read_db)
+                    bound_engineer = read_db.scalar(select(User).where(User.id == engineer_id))
+                    assert bound_engineer is not None
+                    ctx = ToolExecutionContext(
+                        db=read_db,
+                        current_user=bound_engineer,
+                        target_machine_id="CNC-001",
+                    )
 
                     r_status = await executor.execute(
                         "get_machine_status", {"machine_id": "CNC-001"}, ctx
@@ -180,10 +189,17 @@ def test_nine_tools_against_postgresql_and_real_asyncio_timeout() -> None:
                 )
                 slow_exec = ToolExecutor(registry=slow_reg, default_timeout_seconds=0.05)
                 with session_factory() as slow_db:
+                    bound_slow_user = slow_db.scalar(select(User).where(User.id == engineer_id))
+                    assert bound_slow_user is not None
                     r_timeout = await slow_exec.execute(
                         "get_machine_status",
                         {"machine_id": "CNC-001"},
-                        ToolExecutionContext(db=slow_db, timeout_seconds=0.05),
+                        ToolExecutionContext(
+                            db=slow_db,
+                            current_user=bound_slow_user,
+                            target_machine_id="CNC-001",
+                            timeout_seconds=0.05,
+                        ),
                     )
                 assert r_timeout.status == ToolExecutionStatus.TIMEOUT
                 assert r_timeout.execution_time_ms < 1000.0

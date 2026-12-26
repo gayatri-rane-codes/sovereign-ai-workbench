@@ -231,7 +231,11 @@ def test_planner_multi_tool_diagnostic_flow_and_zero_cot_leakage(
         planner.run(
             target_machine_id="CNC-001",
             diagnostic_query="Investigate CNC-001 high temperature alert",
-            tool_context=ToolExecutionContext(db=db),  # type: ignore[arg-type]
+            tool_context=ToolExecutionContext(
+                db=db,  # type: ignore[arg-type]
+                current_user=seeder,
+                target_machine_id="CNC-001",
+            ),
         )
     )
 
@@ -264,6 +268,12 @@ def test_planner_hard_caps_infinite_tool_loop_at_five_iterations(
     """A model endlessly requesting tools stops cleanly at iteration 5 with incomplete output."""
     store = _DiagTestStore()
     db = _DiagFakeSession(store)
+    admin = _seed_actor(
+        store,
+        email="loop.admin@plant.local",
+        role=UserRole.ADMIN,
+        machine_ids=[],
+    )
 
     repeated_tool = TextGenerationResponse(
         provider="scripted-local",
@@ -284,7 +294,11 @@ def test_planner_hard_caps_infinite_tool_loop_at_five_iterations(
         planner.run(
             target_machine_id="CNC-001",
             diagnostic_query="Loop indefinitely",
-            tool_context=ToolExecutionContext(db=db),  # type: ignore[arg-type]
+            tool_context=ToolExecutionContext(
+                db=db,  # type: ignore[arg-type]
+                current_user=admin,
+                target_machine_id="CNC-001",
+            ),
         )
     )
 
@@ -304,6 +318,12 @@ def test_planner_failed_and_rejected_tools_consume_iterations_and_redact_secrets
     """Rejected/failed tool attempts still consume budget and redact credentials in traces."""
     store = _DiagTestStore()
     db = _DiagFakeSession(store)
+    admin = _seed_actor(
+        store,
+        email="badtool.admin@plant.local",
+        role=UserRole.ADMIN,
+        machine_ids=[],
+    )
 
     bad_tool_step = TextGenerationResponse(
         provider="scripted-local",
@@ -332,7 +352,11 @@ def test_planner_failed_and_rejected_tools_consume_iterations_and_redact_secrets
         planner.run(
             target_machine_id="CNC-001",
             diagnostic_query="Run diagnostic",
-            tool_context=ToolExecutionContext(db=db),  # type: ignore[arg-type]
+            tool_context=ToolExecutionContext(
+                db=db,  # type: ignore[arg-type]
+                current_user=admin,
+                target_machine_id="CNC-001",
+            ),
         )
     )
 
@@ -355,6 +379,12 @@ def test_planner_handles_malformed_model_output_and_provider_error_safely(
     """Malformed LLM output and AIProviderError fail safely without tracebacks or leaks."""
     store = _DiagTestStore()
     db = _DiagFakeSession(store)
+    admin = _seed_actor(
+        store,
+        email="malformed.admin@plant.local",
+        role=UserRole.ADMIN,
+        machine_ids=[],
+    )
 
     malformed_provider = _ScriptedTextProvider(
         [
@@ -373,7 +403,11 @@ def test_planner_handles_malformed_model_output_and_provider_error_safely(
         planner1.run(
             target_machine_id="CNC-001",
             diagnostic_query="Check CNC-001",
-            tool_context=ToolExecutionContext(db=db),  # type: ignore[arg-type]
+            tool_context=ToolExecutionContext(
+                db=db,  # type: ignore[arg-type]
+                current_user=admin,
+                target_machine_id="CNC-001",
+            ),
         )
     )
     assert out1.status == DiagnosticSessionStatus.FAILED
@@ -397,7 +431,11 @@ def test_planner_handles_malformed_model_output_and_provider_error_safely(
         planner2.run(
             target_machine_id="CNC-001",
             diagnostic_query="Check CNC-001",
-            tool_context=ToolExecutionContext(db=db),  # type: ignore[arg-type]
+            tool_context=ToolExecutionContext(
+                db=db,  # type: ignore[arg-type]
+                current_user=admin,
+                target_machine_id="CNC-001",
+            ),
         )
     )
     assert out2.status == DiagnosticSessionStatus.FAILED

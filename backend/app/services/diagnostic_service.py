@@ -31,7 +31,7 @@ async def create_and_run_diagnostic_session(
     settings: Settings,
     model_router: ModelRouter,
     asset: Asset,
-    current_user: User | None,
+    current_user: User,
     diagnostic_query: str,
     tool_executor: ToolExecutor | None = None,
 ) -> DiagnosticSession:
@@ -41,7 +41,7 @@ async def create_and_run_diagnostic_session(
     session_row = DiagnosticSession(
         asset_id=asset.id,
         target_machine_id=asset.asset_id,
-        created_by_user_id=current_user.id if current_user is not None else None,
+        created_by_user_id=current_user.id,
         diagnostic_query=diagnostic_query,
         status=DiagnosticSessionStatus.PENDING.value,
         iteration_count=0,
@@ -65,7 +65,12 @@ async def create_and_run_diagnostic_session(
     outcome = await planner.run(
         target_machine_id=asset.asset_id,
         diagnostic_query=diagnostic_query,
-        tool_context=ToolExecutionContext(db=db),
+        tool_context=ToolExecutionContext(
+            db=db,
+            current_user=current_user,
+            target_machine_id=asset.asset_id,
+            session_id=session_row.id,
+        ),
     )
 
     if outcome.status not in _TERMINAL_STATUSES:

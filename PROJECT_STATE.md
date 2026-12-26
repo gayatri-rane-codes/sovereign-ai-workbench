@@ -1,9 +1,9 @@
 # PROJECT_STATE.md
 
-- **Current Phase:** Phase 2 — Agentic AI (Day 4 of Phase 2)
-- **Current Day:** Day 11 of 30 (`COMPLETED AND VERIFIED`)
-- **Current Task:** Bounded ReAct diagnostic planner (`MAX_ITERATIONS = 5`), safe operational traces, PostgreSQL session persistence (`0002_diagnostic_sessions`), and `/api/v1/diagnostic-sessions` endpoints
-- **Current Implementation Status:** Phase 2 Day 4 (Day 11) completed and verified against PostgreSQL 16 + `pgvector` and local Ollama (`81 passed, 0 failed, 0 skipped`, `ruff` clean, `alembic check` clean at `0002_diagnostic_sessions`); awaiting ChatGPT and project owner review before Day 12 authorization.
+- **Current Phase:** Phase 2 — Agentic AI (Day 5 of Phase 2)
+- **Current Day:** Day 12 of 30 (`COMPLETED AND VERIFIED`)
+- **Current Task:** RBAC-aware `ToolExecutor`, bound `current_user` & `target_machine_id` machine locking outside LLM control, LLM pivot blocking, and per-tool execution/denial `AuditLog` enforcement
+- **Current Implementation Status:** Phase 2 Day 5 (Day 12) completed and verified against PostgreSQL 16 + `pgvector` and local Ollama (`86 passed, 0 failed, 0 skipped`, `ruff` clean, `alembic check` clean); awaiting ChatGPT and project owner review before Day 13 authorization.
 
 ## Subtasks Status
 
@@ -26,9 +26,10 @@
 - [x] Phase 2 Day 2 (Day 09) — ModelRouter, Embeddings Wiring & System Health/Sovereignty APIs: Implemented task-aware `ModelRouter` (`diagnostic_reasoning`, `report_synthesis`, `embedding`) with implicit `:latest` tag normalization & `ProviderCapabilityNotImplementedError` on future multimodal/OCR tasks; exposed authenticated `/system/health` & `/system/sovereignty` (plus `/api/v1/system/*`) reporting real DB + Ollama + model availability and truthful local/read-only boundaries (`air_gapped_verified=False`, `multimodal_active=False`); full `pytest -v` (`68 passed, 0 failed, 0 skipped`) + Ruff clean (`38f38481`, `cb0029d3`)
 - [x] Phase 2 Day 3 (Day 10) — Read-Only 9-Tool Registry & Execution Framework: Implemented `ToolRegistry` restricted strictly to `APPROVED_READ_ONLY_TOOLS` (all 8 operational telemetry/health tools + `search_knowledge_base` Phase 3 stub), strict Pydantic v2 argument/output schemas (`extra="forbid"`), and timeout-bounded async `ToolExecutor` (`AGENT_TOOL_TIMEOUT_SECONDS=15`) with secret-safe error handling; verified 74 unfiltered pytest tests (including PostgreSQL + real `asyncio.wait_for` preemption) + Ruff + Alembic clean
 - [x] Phase 2 Day 4 (Day 11) — Bounded ReAct Planner, Safe Execution Traces & Session Persistence: Implemented `BoundedReActPlanner` enforcing `MAX_ITERATIONS = 5` in Python, `DiagnosticSession` & `DiagnosticTrace` ORM models + Alembic migration `0002_diagnostic_sessions`, `DiagnosticReport` (`ADR-005` 7-section contract), `DiagnosticSessionService`, RBAC/machine-isolated `POST`/`GET /api/v1/diagnostic-sessions`, and unit + PostgreSQL + live Ollama E2E tests (`81 passed, 0 failed, 0 skipped in 23.62s`, Ruff & Alembic clean)
+- [x] Phase 2 Day 5 (Day 12) — RBAC-Aware `ToolExecutor`, Target-Machine Locking & Per-Tool Auditing: Bound authenticated `current_user` and server-locked `target_machine_id` inside `ToolExecutionContext`, mapped per-tool `Capability` checks on `ToolDefinition`, blocked unauthorized machine targets and LLM `machine_id` override attempts (`REJECTED` + `AuditLog`), audited all tool executions and denials in `AuditLog`, and verified unit + PostgreSQL integration security tests (`86 passed, 0 failed, 0 skipped in 54.70s`, Ruff & Alembic clean)
 
 ### Incomplete Subtasks
-- [ ] Phase 2 Day 5 (Day 12 of 30): Awaiting review and project owner authorization (RBAC-aware `ToolExecutor` context locking & per-tool audit enforcement)
+- [ ] Phase 2 Day 6 (Day 13 of 30): Awaiting review and project owner authorization (Prompt-injection defenses & untrusted content sanitization boundaries)
 
 ## Workspace & Module State
 
@@ -176,7 +177,14 @@
 - `backend/tests/test_diagnostic_sessions_postgres_integration.py`
 - `docs/progress/DAY-11-REPORT.md`
 
-### Files Modified (Day 2–Day 11)
+### Files Created (Day 12)
+- `backend/tests/test_rbac_tool_execution_and_isolation.py`
+- `backend/tests/test_rbac_tool_execution_postgres_integration.py`
+- `docs/progress/DAY-12-REPORT.md`
+
+### Files Modified (Day 2–Day 12)
+- `backend/app/agent/` (`schemas.py`, `registry.py`, `tools.py`, `executor.py`, `planner.py` — Day 12 RBAC & machine lock enforcement)
+- `backend/app/services/diagnostic_service.py` (Day 12 bound `current_user`, `target_machine_id`, `session_id` context)
 - `backend/app/agent/__init__.py` (Day 11 planner exports)
 - `backend/app/models/enums.py` & `backend/app/models/__init__.py` (Day 11 `DiagnosticSession` / `DiagnosticTrace` exports)
 - `backend/app/ai/__init__.py` (Day 9 `ModelRouter` exports)
@@ -189,6 +197,7 @@
 - `.env.example` (Day 8 `OLLAMA_CONNECT_TIMEOUT_SECONDS`, `OLLAMA_REQUEST_TIMEOUT_SECONDS`)
 - `docs/DECISIONS.md` (Day 8 empirical addenda to `ADR-009` & `ADR-010`)
 - `backend/tests/test_migrations_and_seed.py` & `backend/tests/test_models.py` (Day 11 `0002_diagnostic_sessions` & 11-table parity updates)
+- `backend/tests/test_agent_tool_registry_and_executor.py`, `test_agent_tools_postgres_integration.py`, `test_react_planner_and_sessions.py` (Day 12 bound actor/target contexts in existing test fixtures)
 - `backend/app/core/rbac.py` (Day 5 permission matrix, ADR-008 policy & denial auditing)
 - `backend/app/services/auth_service.py` (Day 5 transaction-safe auth & admin auditing)
 - `backend/app/api/routes/admin_users.py` (Day 5 `Capability.MANAGE_USERS_AND_SCOPES` & actor ID auditing)
@@ -198,36 +207,35 @@
 - `NEXT_ACTIONS.md`
 
 ### Files Still Pending
-- RBAC-aware `ToolExecutor` target-machine locking, per-tool auditing & prompt-injection defense (`backend/app/agent/` — Phase 2 Days 12–14)
+- Prompt-injection defenses & untrusted content sanitization (`backend/app/agent/` — Phase 2 Days 13–14)
 - Local RAG pipeline (`backend/app/knowledge_base/` — Phase 3 Days 15–19)
 - Frontend SCADA console (`frontend/` — Phase 3 Days 20–21)
 
 ## Verification & Test Status
 
 - **Tests Executed:**
-  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandboxed unit & ASGI tests): **71 passed, 10 deselected in 3.26s**
-  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 8 PostgreSQL integration tests, and 4 live local Ollama checks): **81 passed, 0 failed, 0 skipped in 23.62s**
-  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic`: **All checks passed!** (`0` errors, `83 files already formatted`)
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandboxed unit & ASGI tests): **75 passed, 11 deselected in 7.08s**
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 9 PostgreSQL integration tests, and 4 live local Ollama checks): **86 passed, 0 failed, 0 skipped in 54.70s**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic`: **All checks passed!** (`0` errors, `85 files already formatted`)
   - `.\.venv\Scripts\alembic.exe current` & `alembic check`: **PASS** (`0002_diagnostic_sessions (head)`, `No new upgrade operations detected.`)
   - `sovereign_workbench` integrity check: `assets=5`, `users=0`, `readings=0`, `diag_sessions=0`, `audits=0`
   - Secret scan (`Select-String`) & `.gitignore` check: **PASS** (`0` secrets; `.env` and `backend/.venv` ignored)
 - **Known Limitations / Warnings:**
-  - `ToolExecutor` enforces allowlist, schema validation, and timeouts, while `diagnostics.py` enforces route-level RBAC & machine scope; authenticated `User` context binding & server-enforced `target_machine_id` locking inside `ToolExecutor` + per-tool audit records are scheduled for Phase 2 Day 5 (Day 12).
-  - Prompt-injection defenses are scheduled for Phase 2 Day 6 (Day 13).
+  - Untrusted content delimiters and explicit prompt-injection sanitization in logs/maintenance notes/user prompts are scheduled for Phase 2 Day 6 (Day 13).
   - `search_knowledge_base` returns an explicit `NOT_IMPLEMENTED` Phase 3 placeholder until RAG indexing and retrieval are built in Days 15–18.
   - `MultimodalVisionProvider` and `OCRProvider` remain unimplemented (`is_implemented = False`) per `ADR-002`.
   - `/system/sovereignty` reports `air_gapped_verified = False` until physical/firewall zero-egress verification is executed in Phase 4 (Day 26).
   - Docker Desktop `docker_data.vhdx` remains on `C:\` vs `E:\`.
-- **Current Blockers:** None blocking Phase 2 Day 5 (Day 12) start.
+- **Current Blockers:** None blocking Phase 2 Day 6 (Day 13) start.
 
 ## Git State
 
-- **Last Successful Git Commit:** `ec39a9cbed1d85f2ca4fef58aab5ba98697da690` (`feat(agent): implement bounded ReAct planner, safe traces, and diagnostic sessions`)
-- **Last Successful Git Push:** `origin/main` synced with `ec39a9cbed1d85f2ca4fef58aab5ba98697da690` and follow-up state-sync commit
+- **Last Successful Git Commit:** `1c1770286cb2675a1b2162c84a961f811b486d86` (Day 11 post-review test fix) — Day 12 commit pending
+- **Last Successful Git Push:** `origin/main` synced at `1c1770286cb2675a1b2162c84a961f811b486d86`
 
 ## Exact Next Action
 
-Await ChatGPT and project owner review of `docs/progress/DAY-11-REPORT.md` and explicit authorization to begin **Phase 2 — Day 5 (Day 12 of 30): RBAC-Aware `ToolExecutor`, Target-Machine Locking & Per-Tool Audit Enforcement**.
+Await ChatGPT and project owner review of `docs/progress/DAY-12-REPORT.md` and explicit authorization to begin **Phase 2 — Day 6 (Day 13 of 30): Prompt-Injection Defenses & Execution Boundaries**.
 
 ## Runtime Prerequisites (Phase 2)
 

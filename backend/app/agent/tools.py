@@ -16,6 +16,7 @@ from app.agent.schemas import (
     SearchKnowledgeBaseInput,
     ToolExecutionStatus,
 )
+from app.core.rbac import Capability
 from app.models.asset import Asset
 from app.models.enums import AlertStatus, SensorType, SeverityLevel
 from app.simulator import (
@@ -400,6 +401,7 @@ def create_default_tool_registry() -> ToolRegistry:
             args_schema=GetMachineStatusInput,
             handler=_tool_get_machine_status,
             read_only=True,
+            required_capability=Capability.VIEW_ASSETS_TELEMETRY,
         ),
         ToolDefinition(
             name="get_latest_sensor_data",
@@ -407,6 +409,7 @@ def create_default_tool_registry() -> ToolRegistry:
             args_schema=GetLatestSensorDataInput,
             handler=_tool_get_latest_sensor_data,
             read_only=True,
+            required_capability=Capability.VIEW_ASSETS_TELEMETRY,
         ),
         ToolDefinition(
             name="get_sensor_history",
@@ -414,6 +417,7 @@ def create_default_tool_registry() -> ToolRegistry:
             args_schema=GetSensorHistoryInput,
             handler=_tool_get_sensor_history,
             read_only=True,
+            required_capability=Capability.VIEW_ASSETS_TELEMETRY,
         ),
         ToolDefinition(
             name="get_active_alerts",
@@ -421,6 +425,7 @@ def create_default_tool_registry() -> ToolRegistry:
             args_schema=GetActiveAlertsInput,
             handler=_tool_get_active_alerts,
             read_only=True,
+            required_capability=Capability.VIEW_ASSETS_TELEMETRY,
         ),
         ToolDefinition(
             name="get_machine_events",
@@ -428,6 +433,7 @@ def create_default_tool_registry() -> ToolRegistry:
             args_schema=GetMachineEventsInput,
             handler=_tool_get_machine_events,
             read_only=True,
+            required_capability=Capability.VIEW_ASSETS_TELEMETRY,
         ),
         ToolDefinition(
             name="get_error_logs",
@@ -435,6 +441,7 @@ def create_default_tool_registry() -> ToolRegistry:
             args_schema=GetErrorLogsInput,
             handler=_tool_get_error_logs,
             read_only=True,
+            required_capability=Capability.VIEW_ASSETS_TELEMETRY,
         ),
         ToolDefinition(
             name="get_maintenance_history",
@@ -442,6 +449,7 @@ def create_default_tool_registry() -> ToolRegistry:
             args_schema=GetMaintenanceHistoryInput,
             handler=_tool_get_maintenance_history,
             read_only=True,
+            required_capability=Capability.VIEW_ASSETS_TELEMETRY,
         ),
         ToolDefinition(
             name="get_machine_health",
@@ -449,6 +457,7 @@ def create_default_tool_registry() -> ToolRegistry:
             args_schema=GetMachineHealthInput,
             handler=_tool_get_machine_health,
             read_only=True,
+            required_capability=Capability.RUN_AGENTIC_DIAGNOSTICS,
         ),
         ToolDefinition(
             name="search_knowledge_base",
@@ -456,6 +465,7 @@ def create_default_tool_registry() -> ToolRegistry:
             args_schema=SearchKnowledgeBaseInput,
             handler=_tool_search_knowledge_base,
             read_only=True,
+            required_capability=Capability.SEARCH_KNOWLEDGE_BASE,
         ),
     )
     for definition in definitions:

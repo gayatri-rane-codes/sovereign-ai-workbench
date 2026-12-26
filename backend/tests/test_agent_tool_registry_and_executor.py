@@ -4,7 +4,6 @@ import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -100,12 +99,15 @@ def test_tool_input_validation_rejects_malformed_parameters(
     valid_test_settings: Settings,
 ) -> None:
     """Pydantic v2 validation rejects bad machine IDs, ranges, limits, sensors, and extras."""
+    store = _SimTestStore()
+    db = _SimFakeSession(store)
+    admin = _seed_actor(store, email="val.admin@plant.local", role=UserRole.ADMIN, machine_ids=[])
     executor = ToolExecutor.from_settings(valid_test_settings)
-    ctx = ToolExecutionContext(db=MagicMock())
+    ctx = ToolExecutionContext(db=db, current_user=admin, target_machine_id="CNC-001")  # type: ignore[arg-type]
 
-    # 1. Missing required machine_id
-    r_missing = _drive_coro(executor.execute("get_machine_status", {}, ctx))
-    assert r_missing.status == ToolExecutionStatus.VALIDATION_ERROR
+    # 1. Omitted machine_id is bound to target_machine_id; explicit empty string still fails.
+    r_empty = _drive_coro(executor.execute("get_machine_status", {"machine_id": ""}, ctx))
+    assert r_empty.status == ToolExecutionStatus.VALIDATION_ERROR
 
     # 2. Invalid machine_id patterns (injection, lowercase, path traversal, blank)
     for bad_id in ("", "cnc-001", "CNC-001; DROP TABLE", "../etc/passwd", "bad id!"):
@@ -188,11 +190,18 @@ def test_all_nine_tools_execute_with_structured_outputs(
     )
 
     executor = ToolExecutor.from_settings(valid_test_settings)
-    ctx = ToolExecutionContext(db=db)
+    press_ctx = ToolExecutionContext(
+        db=db,
+        current_user=_seed_actor(
+            store, email="press@plant.local", role=UserRole.ENGINEER, machine_ids=["PRESS-001"]
+        ),
+        target_machine_id="PRESS-001",
+    )
+    ctx = ToolExecutionContext(db=db, current_user=engineer, target_machine_id="CNC-001")
 
     # Empty asset telemetry gives UNKNOWN health cleanly
     r_unknown_health = _drive_coro(
-        executor.execute("get_machine_health", {"machine_id": "PRESS-001"}, ctx)
+        executor.execute("get_machine_health", {"machine_id": "PRESS-001"}, press_ctx)
     )
     assert r_unknown_health.status == ToolExecutionStatus.SUCCESS
     assert r_unknown_health.data is not None
@@ -262,22 +271,23 @@ def test_executor_safety_unknown_missing_timeout_and_sanitized_errors(
     """Executor blocks unknown tools, handles missing assets, timeouts, and masks DB secrets."""
     store = _SimTestStore()
     db = _SimFakeSession(store)
+    admin = _seed_actor(
+        store, email="safety.admin@plant.local", role=UserRole.ADMIN, machine_ids=[]
+    )
+    cnc_ctx = ToolExecutionContext(db=db, current_user=admin, target_machine_id="CNC-001")
+    unknown_ctx = ToolExecutionContext(db=db, current_user=admin, target_machine_id="UNKNOWN-999")
     default_executor = ToolExecutor()
 
     # 1. Unknown tool -> REJECTED
     r_unknown = _drive_coro(
-        default_executor.execute(
-            "inject_fault", {"machine_id": "CNC-001"}, ToolExecutionContext(db)
-        )
+        default_executor.execute("inject_fault", {"machine_id": "CNC-001"}, cnc_ctx)
     )
     assert r_unknown.status == ToolExecutionStatus.REJECTED
     assert r_unknown.data is None
 
     # 2. Missing machine -> NOT_FOUND
     r_missing = _drive_coro(
-        default_executor.execute(
-            "get_machine_status", {"machine_id": "UNKNOWN-999"}, ToolExecutionContext(db)
-        )
+        default_executor.execute("get_machine_status", {"machine_id": "UNKNOWN-999"}, unknown_ctx)
     )
     assert r_missing.status == ToolExecutionStatus.NOT_FOUND
 
@@ -308,18 +318,14 @@ def test_executor_safety_unknown_missing_timeout_and_sanitized_errors(
     custom_exec = ToolExecutor(registry=custom_reg, default_timeout_seconds=1.0)
 
     r_timeout = _drive_coro(
-        custom_exec.execute(
-            "get_machine_status", {"machine_id": "CNC-001"}, ToolExecutionContext(db)
-        )
+        custom_exec.execute("get_machine_status", {"machine_id": "CNC-001"}, cnc_ctx)
     )
     assert r_timeout.status == ToolExecutionStatus.TIMEOUT
     assert r_timeout.data is None
 
     with caplog.at_level(logging.ERROR):
         r_err = _drive_coro(
-            custom_exec.execute(
-                "get_machine_health", {"machine_id": "CNC-001"}, ToolExecutionContext(db)
-            )
+            custom_exec.execute("get_machine_health", {"machine_id": "CNC-001"}, cnc_ctx)
         )
     assert r_err.status == ToolExecutionStatus.ERROR
     assert r_err.data is None

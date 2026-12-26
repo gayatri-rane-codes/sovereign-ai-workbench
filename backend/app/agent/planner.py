@@ -417,6 +417,12 @@ class BoundedReActPlanner:
         tool_context: ToolExecutionContext,
     ) -> PlannerExecutionResult:
         """Execute up to MAX_ITERATIONS=5 bounded ReAct steps and return safe structured output."""
+        if (
+            tool_context.target_machine_id is not None
+            and tool_context.target_machine_id.strip() != target_machine_id.strip()
+        ):
+            raise ValueError("tool_context.target_machine_id must match planner target_machine_id.")
+
         traces: list[SafeTraceRecord] = []
         observed_facts: list[str] = []
         exact_readings: list[str] = []
