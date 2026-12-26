@@ -67,7 +67,7 @@ Checked against authoritative `docs/DEVELOPMENT_ROADMAP.md` (`P2-D5`, lines 78â€
   - `search_knowledge_base` remains stubbed (`NOT_IMPLEMENTED`) until Phase 3 (`Days 15â€“18`).
 
 ## 12. Git Commit Hashes & 13. Remote Push Verification
-- **Implementation & Report Commit:** `[recorded in state-sync commit]`
+- **Implementation & Report Commit:** `66bcf9b905b540c386570b3bce9919d98e78db23` (`feat(agent): enforce RBAC, target-machine lock, and per-tool auditing in ToolExecutor`), followed immediately by archival state-sync commit.
 - **Push Verification:** Pushed to `origin/main` and verified via `git ls-remote origin refs/heads/main`.
 
 ## 14. Exact Next Development Task
