@@ -27,6 +27,13 @@ from app.agent.schemas import (
     ToolExecutionResult,
     ToolExecutionStatus,
 )
+from app.agent.security import (
+    SanitizationResult,
+    sanitize_untrusted_data,
+    sanitize_untrusted_text,
+    wrap_untrusted_tool_observation,
+    wrap_untrusted_user_query,
+)
 from app.agent.tools import AssetNotFoundError, create_default_tool_registry
 
 __all__ = [
@@ -44,6 +51,7 @@ __all__ = [
     "MAX_ITERATIONS",
     "PlannerExecutionResult",
     "SafeTraceRecord",
+    "SanitizationResult",
     "SearchKnowledgeBaseInput",
     "ToolDefinition",
     "ToolExecutionContext",
@@ -54,4 +62,8 @@ __all__ = [
     "ToolNotAllowedError",
     "ToolRegistry",
     "create_default_tool_registry",
+    "sanitize_untrusted_data",
+    "sanitize_untrusted_text",
+    "wrap_untrusted_tool_observation",
+    "wrap_untrusted_user_query",
 ]

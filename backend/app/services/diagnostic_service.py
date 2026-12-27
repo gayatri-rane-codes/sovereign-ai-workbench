@@ -100,6 +100,21 @@ async def create_and_run_diagnostic_session(
     session_row.error_message = outcome.error_message
     session_row.completed_at = datetime.now(UTC)
 
+    for inj_event in outcome.injection_events:
+        record_audit_event(
+            db,
+            action="AGENT_PROMPT_INJECTION_SANITIZED",
+            resource_type="diagnostic_session",
+            resource_id=str(session_row.id),
+            user_id=current_user.id if current_user is not None else None,
+            outcome="SANITIZED",
+            metadata={
+                "target_machine_id": asset.asset_id,
+                **inj_event,
+            },
+            commit=False,
+        )
+
     record_audit_event(
         db,
         action="DIAGNOSTIC_SESSION_EXECUTED",

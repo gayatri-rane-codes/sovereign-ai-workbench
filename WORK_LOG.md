@@ -384,3 +384,21 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Fixed initial Ruff `I001`/`F401`/`E501` items in `tools.py` & `test_agent_tool_registry_and_executor.py` before re-running full suite (`86 passed`).
 - **Decisions:** Enforced fail-closed `ToolExecutor` execution when user context or locked target machine is absent/inactive/unauthorized, mapped explicit `Capability` per tool on `ToolDefinition`, rejected all cross-machine LLM `machine_id` arguments even for multi-machine users/admins, and persisted immutable `AuditLog` entries for every tool execution outcome and denial.
 - **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 2 Day 6 (Day 13) authorization.
+
+---
+
+## 2026-12-27 — Session 16: Phase 2 — Day 6 / Overall Day 13 (Prompt-Injection Defenses, Untrusted Wrappers & Execution Boundaries)
+
+### Entry 1 — Untrusted Content Wrappers, Pattern Sanitization, Output Schema Enforcement & Adversarial Tests
+- **Task Attempted:** Implement untrusted content delimiters (`<UNTRUSTED_USER_REQUEST>`, `<UNTRUSTED_TOOL_DATA>`), instruction-override/SQL/shell/exfiltration pattern sanitization, strict `DiagnosticReport` schema & scalar-item hardening, `AGENT_PROMPT_INJECTION_SANITIZED` auditing, and comprehensive unit/PostgreSQL/live Ollama adversarial payload tests.
+- **Changes Made:** Created `backend/app/agent/security.py`, `backend/tests/{test_prompt_injection_defenses,test_prompt_injection_postgres_integration}.py`, and `docs/progress/DAY-13-REPORT.md`; updated `backend/app/agent/{__init__,executor,planner}.py`, `backend/app/services/diagnostic_service.py`, `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `88 files already formatted`.
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) -> **79 passed, 13 deselected in 7.08s**.
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 10 PostgreSQL integration tests, and 5 live Ollama E2E tests) -> **92 passed, 0 failed, 0 skipped in 66.97s**.
+  - `.\.venv\Scripts\alembic.exe current` (`0002_diagnostic_sessions (head)`) & `alembic check` (`No new upgrade operations detected.`).
+  - `psql` on `sovereign_workbench` -> exact 5 simulated assets intact, `users=0`, `readings=0`, `diag_sessions=0`, `audits=0`.
+- **Results:** All Phase 2 Day 6 (`P2-D6` / Day 13) requirements verified end-to-end against PostgreSQL 16 + `pgvector` and local Ollama `qwen2.5:3b` with zero regressions.
+- **Errors:** Identified that `_parse_model_step` stripped whitespace on `first_call.name` before `ToolExecutor` saw it; tested whitespace-padded rejection directly against `ToolExecutor.execute` and tested case-mutated `"GET_MACHINE_STATUS"` via planner/API, plus fixed initial Ruff formatting/import lines in the new test files.
+- **Decisions:** Neutralized matched malicious phrases in place (`[BLOCKED_INJECTION_PHRASE]` / `[BLOCKED_CONTROL_TAG]`) so surrounding factual diagnostic logs remain usable while system boundaries keep enforcement strictly outside the LLM.
+- **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 2 Day 7 (Day 14) authorization.

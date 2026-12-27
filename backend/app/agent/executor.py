@@ -18,6 +18,7 @@ from app.agent.schemas import (
     ToolExecutionStatus,
     is_valid_machine_id_format,
 )
+from app.agent.security import sanitize_untrusted_text
 from app.agent.tools import AssetNotFoundError, create_default_tool_registry
 from app.core.config import Settings
 from app.core.rbac import Capability, get_authorized_machine_ids, has_capability
@@ -137,6 +138,7 @@ class ToolExecutor:
         """Enforce RBAC, target machine locking, schema checks, timeouts, and auditing."""
         started = time.perf_counter()
         current_user = context.current_user
+        safe_tool_name = sanitize_untrusted_text(tool_name, max_length=128).cleaned_text
 
         # 1. Fail closed unless an active authenticated user with diagnostic permission is bound.
         if (
@@ -148,7 +150,7 @@ class ToolExecutor:
                 context,
                 action="AGENT_TOOL_EXECUTION_DENIED",
                 resource_type="agent_tool",
-                resource_id=tool_name,
+                resource_id=safe_tool_name,
                 outcome="DENIED",
                 metadata={
                     "reason": "missing_or_unauthorized_user_context",
@@ -156,7 +158,7 @@ class ToolExecutor:
                 },
             )
             return ToolExecutionResult(
-                tool_name=tool_name,
+                tool_name=safe_tool_name,
                 status=ToolExecutionStatus.REJECTED,
                 data=None,
                 error="Authenticated active user with diagnostic permission is required.",
@@ -173,7 +175,7 @@ class ToolExecutor:
                 context,
                 action="AGENT_TOOL_EXECUTION_DENIED",
                 resource_type="agent_tool",
-                resource_id=tool_name,
+                resource_id=safe_tool_name,
                 outcome="DENIED",
                 metadata={
                     "reason": "missing_or_invalid_target_machine_id",
@@ -181,7 +183,7 @@ class ToolExecutor:
                 },
             )
             return ToolExecutionResult(
-                tool_name=tool_name,
+                tool_name=safe_tool_name,
                 status=ToolExecutionStatus.REJECTED,
                 data=None,
                 error="A valid server-bound target machine identifier is required.",
@@ -198,13 +200,13 @@ class ToolExecutor:
                 resource_id=locked_machine_id,
                 outcome="DENIED",
                 metadata={
-                    "tool_name": tool_name,
+                    "tool_name": safe_tool_name,
                     "user_role": current_user.role,
                     "reason": "user_lacks_target_machine_scope",
                 },
             )
             return ToolExecutionResult(
-                tool_name=tool_name,
+                tool_name=safe_tool_name,
                 status=ToolExecutionStatus.REJECTED,
                 data=None,
                 error="Authenticated user is not authorized to access the target machine.",
@@ -220,7 +222,7 @@ class ToolExecutor:
                 context,
                 action="AGENT_TOOL_EXECUTION_DENIED",
                 resource_type="agent_tool",
-                resource_id=tool_name,
+                resource_id=safe_tool_name,
                 outcome="DENIED",
                 metadata={
                     "reason": "tool_not_allowlisted",
@@ -229,7 +231,7 @@ class ToolExecutor:
                 },
             )
             return ToolExecutionResult(
-                tool_name=tool_name,
+                tool_name=safe_tool_name,
                 status=ToolExecutionStatus.REJECTED,
                 data=None,
                 error="Tool is not registered in the read-only allowlist.",
