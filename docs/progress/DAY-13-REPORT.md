@@ -63,7 +63,7 @@ Checked against authoritative `docs/DEVELOPMENT_ROADMAP.md` (`P2-D6`, lines 83â€
   - Regex/rule-based injection neutralization strips known attack patterns and control markup; future RAG chunks (Phase 3 Days 15â€“18) must likewise pass through `sanitize_untrusted_text` / untrusted data wrappers when `search_knowledge_base` is wired.
 
 ## 13. Git Commit Hashes & 14. Remote Push Verification
-- **Implementation & Report Commit:** `[recorded in state-sync commit]`
+- **Implementation & Report Commit:** `320ecbc36cb8935163f4996ead671914f1ed8e3d` (`feat(agent): add prompt-injection sanitization, untrusted wrappers, and strict boundaries`), followed immediately by archival state-sync commit.
 - **Push Verification:** Pushed to `origin/main` and verified via `git ls-remote origin refs/heads/main`.
 
 ## 15. Exact Next Development Task

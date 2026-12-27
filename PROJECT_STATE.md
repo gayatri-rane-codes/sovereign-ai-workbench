@@ -235,8 +235,8 @@
 
 ## Git State
 
-- **Last Successful Git Commit:** `bfb90d6d8b4182cc30127b0e097f7d63e8e5a429` (Day 12 state-sync) — Day 13 commit pending
-- **Last Successful Git Push:** `origin/main` synced at `bfb90d6d8b4182cc30127b0e097f7d63e8e5a429`
+- **Last Successful Git Commit:** `320ecbc36cb8935163f4996ead671914f1ed8e3d` (`feat(agent): add prompt-injection sanitization, untrusted wrappers, and strict boundaries`)
+- **Last Successful Git Push:** `origin/main` synced with `320ecbc36cb8935163f4996ead671914f1ed8e3d` and follow-up state-sync commit
 
 ## Exact Next Action
 
