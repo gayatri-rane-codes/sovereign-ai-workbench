@@ -239,8 +239,8 @@
 
 ## Git State
 
-- **Last Successful Git Commit:** `277564fc25b9ad530a1116902c5ec2fb5420d6fd` (Day 13 state-sync) — Day 14 commit pending
-- **Last Successful Git Push:** `origin/main` synced at `277564fc25b9ad530a1116902c5ec2fb5420d6fd`
+- **Last Successful Git Commit:** `009d396fcccee5f4df27ff0080982577ae8a33d1` (`test(phase2): verify full E2E Postgres+Ollama workflow, fix trace keys, and close Phase 2`)
+- **Last Successful Git Push:** `origin/main` synced with `009d396fcccee5f4df27ff0080982577ae8a33d1` and follow-up state-sync commit
 
 ## Exact Next Action
 
