@@ -402,3 +402,21 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Identified that `_parse_model_step` stripped whitespace on `first_call.name` before `ToolExecutor` saw it; tested whitespace-padded rejection directly against `ToolExecutor.execute` and tested case-mutated `"GET_MACHINE_STATUS"` via planner/API, plus fixed initial Ruff formatting/import lines in the new test files.
 - **Decisions:** Neutralized matched malicious phrases in place (`[BLOCKED_INJECTION_PHRASE]` / `[BLOCKED_CONTROL_TAG]`) so surrounding factual diagnostic logs remain usable while system boundaries keep enforcement strictly outside the LLM.
 - **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 2 Day 7 (Day 14) authorization.
+
+---
+
+## 2026-12-28 — Session 17: Phase 2 — Day 7 / Overall Day 14 (Agent Integration, Automated Security Testing & Phase 2 Completion Review)
+
+### Entry 1 — Full-Stack Lifespan E2E Verification, Trace-Summary Key Alignment & Phase 2 Signoff Audit
+- **Task Attempted:** Execute complete real-lifespan Phase 2 integration tests against PostgreSQL 16 + `pgvector` and local Ollama `qwen2.5:3b`, verify all security/RBAC/iteration/prompt-injection boundaries, audit every Day 08–14 roadmap requirement, and complete Phase 2 closeout documentation.
+- **Changes Made:** Updated `backend/app/agent/planner.py` (`summarize_tool_result` & `_collect_factual_metadata` key alignment) and `backend/tests/test_react_planner_and_sessions.py`; created `backend/tests/test_phase2_e2e_postgres_and_ollama.py` and `docs/progress/DAY-14-REPORT.md`; updated `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `89 files already formatted`.
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) -> **80 passed, 14 deselected in 9.24s**.
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 11 PostgreSQL integration tests, and 6 live Ollama checks including real-lifespan E2E) -> **94 passed, 0 failed, 0 skipped in 78.13s**.
+  - `.\.venv\Scripts\alembic.exe current` (`0002_diagnostic_sessions (head)`) & `alembic check` (`No new upgrade operations detected.`).
+  - `psql` on `sovereign_workbench` -> exact 5 simulated assets intact, `users=0`, `readings=0`, `diag_sessions=0`, `audits=0`.
+- **Results:** Phase 2 (`Days 08–14`) formally verified as `COMPLETED AND VERIFIED` with every roadmap requirement passing end-to-end.
+- **Errors:** Discovered two integration issues during Day 14 testing: (1) `summarize_tool_result` & `_collect_factual_metadata` checked legacy dict keys (`current_fault_scenario`, `count`, `overall_status`) instead of `tools.py` keys (`fault_scenario`, `total`, `health_state`), fixed in `planner.py`; (2) `model_copy(update={"DATABASE_URL": str})` in the new E2E test required `SecretStr(test_db_url)` for real `lifespan_context` startup, and audit assertion checked `AUTH_LOGIN` (actual action name). All 94 tests then passed with zero skips.
+- **Decisions:** Documented `Phase 2 COMPLETED AND VERIFIED` in `DAY-14-REPORT.md` with transparent deferrals (`search_knowledge_base` Phase 3 RAG, multimodal/OCR interfaces, Phase 4 air-gap egress verification) and stopped cleanly before Phase 3.
+- **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await project-owner & ChatGPT authorization to begin Phase 3 Day 1 (Day 15).

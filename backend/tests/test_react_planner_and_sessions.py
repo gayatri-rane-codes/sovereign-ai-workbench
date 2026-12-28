@@ -644,3 +644,51 @@ def test_diagnostic_session_api_persistence_rbac_isolation_and_error_safety(
 
     # Confirm Asset model remains untouched (read-only guarantee)
     assert isinstance(store.assets["CNC-001"], Asset)
+
+
+def test_trace_summaries_match_actual_tool_payload_keys(
+    valid_test_settings: Settings,
+) -> None:
+    """Trace result_summary accurately reflects fault scenarios, totals, and health states."""
+    from app.agent.planner import summarize_tool_result
+
+    store = _DiagTestStore()
+    db = _DiagFakeSession(store)
+    eng = _seed_actor(
+        store, email="sum@plant.local", role=UserRole.ENGINEER, machine_ids=["CNC-001"]
+    )
+    inject_fault_scenario(
+        db,  # type: ignore[arg-type]
+        store.assets["CNC-001"],
+        scenario=FaultScenario.OVERHEATING,
+        actor_user_id=eng.id,
+        tick_count=1,
+    )
+    executor = ToolExecutor.from_settings(valid_test_settings)
+    ctx = ToolExecutionContext(
+        db=db,  # type: ignore[arg-type]
+        current_user=eng,
+        target_machine_id="CNC-001",
+    )
+
+    s_status = summarize_tool_result(_drive_coro(executor.execute("get_machine_status", {}, ctx)))
+    s_latest = summarize_tool_result(
+        _drive_coro(executor.execute("get_latest_sensor_data", {}, ctx))
+    )
+    s_hist = summarize_tool_result(_drive_coro(executor.execute("get_sensor_history", {}, ctx)))
+    s_alerts = summarize_tool_result(_drive_coro(executor.execute("get_active_alerts", {}, ctx)))
+    s_events = summarize_tool_result(_drive_coro(executor.execute("get_machine_events", {}, ctx)))
+    s_errors = summarize_tool_result(_drive_coro(executor.execute("get_error_logs", {}, ctx)))
+    s_health = summarize_tool_result(_drive_coro(executor.execute("get_machine_health", {}, ctx)))
+    s_kb = summarize_tool_result(
+        _drive_coro(executor.execute("search_knowledge_base", {"query": "overheating"}, ctx))
+    )
+
+    assert "scenario=OVERHEATING" in s_status
+    assert "latest_readings=5" in s_latest and "scenario=OVERHEATING" in s_latest
+    assert "history_readings=5" in s_hist
+    assert "active_alerts=1" in s_alerts
+    assert "machine_events=1" in s_events
+    assert "error_logs=1" in s_errors
+    assert "health_state=CRITICAL" in s_health and "active_alerts=1" in s_health
+    assert "RAG_NOT_IMPLEMENTED" in s_kb

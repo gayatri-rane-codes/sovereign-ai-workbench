@@ -30,7 +30,7 @@ Ordered backlog of upcoming engineering tasks. Only tasks verified complete shou
 
 ---
 
-## Phase 2 — Agentic AI (In Progress)
+## Phase 2 — Agentic AI (`COMPLETED AND VERIFIED`)
 
 | Task ID | Description | Priority | Dependencies | Completion Criteria | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -40,13 +40,20 @@ Ordered backlog of upcoming engineering tasks. Only tasks verified complete shou
 | P2-D4 | Implement bounded ReAct diagnostic planner (`MAX_ITERATIONS = 5`), safe execution traces, and session persistence | High | P2-D3 | Bounded ReAct loop and session trace tests pass | DONE |
 | P2-D5 | Implement RBAC-aware `ToolExecutor`, target-machine locking inside agent execution, and per-tool audit enforcement | High | P2-D4 | Unauthorized/cross-machine tool attempts blocked and audited | DONE |
 | P2-D6 | Implement prompt-injection defenses, untrusted content wrappers, and sanitization across agent/log inputs | High | P2-D5 | Adversarial payload tests pass cleanly | DONE |
-| P2-D7 | Execute Phase 2 end-to-end integration & security testing against live Ollama and telemetry DB; Phase 2 review | High | P2-D6 | Full Phase 2 pytest & live security checks pass with zero skips | PENDING |
+| P2-D7 | Execute Phase 2 end-to-end integration & security testing against live Ollama and telemetry DB; Phase 2 review | High | P2-D6 | Full Phase 2 pytest & live security checks pass with zero skips | DONE |
+
+---
+
+## Phase 3 — RAG & Application Integration (Queued)
+
+| Task ID | Description | Priority | Dependencies | Completion Criteria | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| P3-D1 | Implement `Document` & `DocumentChunk` (`pgvector(768)`) ORM models, migrations, and validated upload API (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`) | High | P2-D7 + Owner Approval | Models, migrations, validation, and role restrictions pass tests | PENDING |
 
 ---
 
 ## Future Phases (High-Level Queued Milestones)
 
-- **Phase 2 Remaining (Days 10–14):** 9-tool read-only registry, ReAct planner (`MAX_ITERATIONS = 5`), RBAC tool locking, prompt-injection defense, security tests.
 - **Phase 3 (Days 15–21):** Local RAG pipeline (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`), SHA-256 deduplication, `pgvector` storage, permission-aware retrieval + citations, grounded 7-section diagnostic synthesis, and 15-module React/Vite/Tailwind industrial console.
 - **Phase 4 (Days 22–28):** Frontend polish, comprehensive RBAC/isolation & adversarial prompt-injection tests, RAG grounding evaluation, offline/no-egress verification, integration bugfixing, deployment documentation.
 - **Final Days (Days 29–30):** Full regression & security audit, release commit/push verification, `DAY-30-REPORT.md`.

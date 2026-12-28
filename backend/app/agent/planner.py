@@ -196,7 +196,7 @@ def summarize_tool_result(result: ToolExecutionResult) -> str:
 
     if result.tool_name == "get_machine_status":
         op_status = data.get("operational_status") or "UNKNOWN"
-        scenario = data.get("current_fault_scenario") or "UNKNOWN"
+        scenario = data.get("fault_scenario") or data.get("current_fault_scenario") or "UNKNOWN"
         return (
             f"status=SUCCESS machine={machine_id} "
             f"operational_status={op_status} scenario={scenario}"
@@ -204,35 +204,38 @@ def summarize_tool_result(result: ToolExecutionResult) -> str:
 
     if result.tool_name == "get_latest_sensor_data":
         count = len(data.get("readings") or [])
-        scenario = data.get("latest_fault_scenario") or "UNKNOWN"
+        scenario = data.get("fault_scenario") or data.get("latest_fault_scenario") or "UNKNOWN"
         return f"status=SUCCESS machine={machine_id} latest_readings={count} scenario={scenario}"
 
     if result.tool_name == "get_sensor_history":
-        count = int(data.get("count", len(data.get("readings") or [])))
+        items = data.get("items") or data.get("readings") or []
+        count = int(data.get("total", data.get("count", len(items))))
         return f"status=SUCCESS machine={machine_id} history_readings={count}"
 
     if result.tool_name == "get_active_alerts":
-        count = int(data.get("count", len(data.get("alerts") or [])))
+        count = int(data.get("total", data.get("count", len(data.get("alerts") or []))))
         return f"status=SUCCESS machine={machine_id} active_alerts={count}"
 
     if result.tool_name == "get_machine_events":
-        count = int(data.get("count", len(data.get("events") or [])))
+        count = int(data.get("total", data.get("count", len(data.get("events") or []))))
         return f"status=SUCCESS machine={machine_id} machine_events={count}"
 
     if result.tool_name == "get_error_logs":
-        count = int(data.get("count", len(data.get("error_logs") or [])))
+        count = int(data.get("total", data.get("count", len(data.get("error_logs") or []))))
         return f"status=SUCCESS machine={machine_id} error_logs={count}"
 
     if result.tool_name == "get_maintenance_history":
-        count = int(data.get("count", len(data.get("maintenance_records") or [])))
+        count = int(
+            data.get("total", data.get("count", len(data.get("maintenance_records") or [])))
+        )
         return f"status=SUCCESS machine={machine_id} maintenance_records={count}"
 
     if result.tool_name == "get_machine_health":
-        overall = data.get("overall_status") or "UNKNOWN"
-        alerts_count = int(data.get("active_alerts_count", 0))
+        overall = data.get("health_state") or data.get("overall_status") or "UNKNOWN"
+        alerts_count = int(data.get("active_alert_count", data.get("active_alerts_count", 0)))
         return (
             f"status=SUCCESS machine={machine_id} "
-            f"overall_health={overall} active_alerts={alerts_count}"
+            f"health_state={overall} active_alerts={alerts_count}"
         )
 
     return f"status=SUCCESS machine={machine_id}"
@@ -680,9 +683,10 @@ class BoundedReActPlanner:
         data = tool_result.data
         machine_id = data.get("machine_id", "unknown")
         if tool_result.tool_name == "get_machine_status":
+            scenario = data.get("fault_scenario") or data.get("current_fault_scenario", "UNKNOWN")
             observed_facts.append(
                 f"Asset {machine_id} status={data.get('operational_status', 'UNKNOWN')} "
-                f"scenario={data.get('current_fault_scenario', 'UNKNOWN')}."
+                f"scenario={scenario}."
             )
         elif tool_result.tool_name == "get_latest_sensor_data":
             for item in data.get("readings") or []:
@@ -694,7 +698,8 @@ class BoundedReActPlanner:
                     f"{machine_id} {sensor}: {val} {unit} (recorded_at={recorded_at})"
                 )
         elif tool_result.tool_name == "get_machine_health":
+            health_state = data.get("health_state") or data.get("overall_status", "UNKNOWN")
+            alerts_count = int(data.get("active_alert_count", data.get("active_alerts_count", 0)))
             observed_facts.append(
-                f"Asset {machine_id} overall_health={data.get('overall_status', 'UNKNOWN')} "
-                f"active_alerts={data.get('active_alerts_count', 0)}."
+                f"Asset {machine_id} health_state={health_state} active_alerts={alerts_count}."
             )
