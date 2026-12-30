@@ -3,7 +3,7 @@
 - **Current Phase:** Phase 3 — RAG & Application Integration (`IN PROGRESS`, Day 15 complete)
 - **Current Day:** Day 15 of 30 (`COMPLETED AND VERIFIED` — `P3-D1`)
 - **Current Task:** Phase 3 Day 1 Knowledge Base ORM models (`Document`, `DocumentChunk`), Alembic migration `0003_knowledge_base_documents`, strict upload validation, atomic local storage, and RBAC/ADR-008 upload & metadata APIs
-- **Current Implementation Status:** Phase 1 (Days 01–07) and Phase 2 (Days 08–14) are COMPLETED AND VERIFIED; Phase 3 Day 1 (Day 15 / `P3-D1`) is COMPLETED AND VERIFIED against PostgreSQL 16 + `pgvector(768)` and local Ollama (`101 passed, 0 failed, 0 skipped`, `ruff` clean, `alembic check` clean at `0003_knowledge_base_documents`). Ready for project-owner and ChatGPT review before Phase 3 Day 2 (Day 16) authorization.
+- **Current Implementation Status:** Phase 1 (Days 01–07) and Phase 2 (Days 08–14) are COMPLETED AND VERIFIED; Phase 3 Day 1 (Day 15 / `P3-D1`) is COMPLETED AND VERIFIED against PostgreSQL 16 + `pgvector(768)` and local Ollama (`103 passed, 0 failed, 0 skipped`, `ruff` clean, `alembic check` clean at `0003_knowledge_base_documents`). Ready for project-owner and ChatGPT review before Phase 3 Day 2 (Day 16) authorization.
 
 ## Subtasks Status
 
@@ -239,8 +239,8 @@
 ## Verification & Test Status
 
 - **Tests Executed:**
-  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandboxed unit & ASGI tests): **86 passed, 15 deselected in 11.69s**
-  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 12 PostgreSQL integration tests, and 6 live local Ollama checks including real-lifespan E2E): **101 passed, 0 failed, 0 skipped in 81.11s**
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandboxed unit & ASGI tests): **88 passed, 15 deselected in 13.39s**
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 12 PostgreSQL integration tests, and 6 live local Ollama checks including real-lifespan E2E): **103 passed, 0 failed, 0 skipped in 90.80s**
   - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic`: **All checks passed!** (`0` errors, `99 files already formatted`)
   - `.\.venv\Scripts\alembic.exe current` & `alembic check`: **PASS** (`0003_knowledge_base_documents (head)`, `No new upgrade operations detected.`)
   - `sovereign_workbench` integrity check: `assets=5`, `documents=0`, `users=0`, `audit_logs=0`
@@ -255,7 +255,7 @@
 
 ## Git State
 
-- **Last Successful Git Commit:** `cd7a58cb51f1f06d73b82ee70f3d9e20e622b5d6` (`feat(kb): add knowledge base document models, 0003 migration, and secure upload APIs`) plus archival state-sync commit
+- **Last Successful Git Commit:** Re-verified & hardened following `cd7a58cb51f1f06d73b82ee70f3d9e20e622b5d6` and `01d019aebf58c5878e7bbd74859e51b9a9e5220a` (`origin/main` synced cleanly)
 - **Last Successful Git Push:** `origin/main` synced cleanly (verified via `git ls-remote origin refs/heads/main`)
 
 ## Exact Next Action

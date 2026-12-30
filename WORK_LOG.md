@@ -439,3 +439,17 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Fixed three test-harness bugs during development: (1) `NoEventLoopError` in `_asgi_bytes_request` under `_drive_coro` when Starlette `MultiPartParser` invoked `anyio.to_thread.run_sync`, (2) `_KBFakeSession` transaction flush buffering & `WHERE`-clause column matching, and (3) `DocumentChunk` column names (`chunk_text`/`page_number`) and SQLAlchemy autobegin transaction handling in `test_knowledge_base_postgres_integration.py`.
 - **Decisions:** Enforced server-controlled opaque UUID `storage_key`s (`resolve_safe_path`, `"xb"` exclusive writes, guaranteed orphan deletion on DB rollback), rejected forged client fields with `422` + `KB_DOCUMENT_UPLOAD_REJECTED`, enforced `ADR-008` via `can_access_document_metadata`, left uploaded documents honestly at `DocumentStatus.UPLOADED` (`chunk_count=0`), and kept `search_knowledge_base` as `NOT_IMPLEMENTED`.
 - **Remaining Work:** Archival state-sync commit (`cd7a58cb51f1f06d73b82ee70f3d9e20e622b5d6` referenced), push to `origin/main`, verify remote SHA, and await Day 16 (`P3-D2`) authorization.
+
+### Entry 2 — Phase 3 Day 1 Re-Verification, Gap Closure & Hardening
+- **Task Attempted:** Re-verify actual Phase 3 Day 1 Git history, models, `0003` migration, upload API security, and tests; identify genuine gaps; harden partial-write cleanup, malformed multipart audit logging, and ORM/storage tests; re-run full verification and update tracking docs.
+- **Changes Made:** Updated `backend/app/knowledge_base/storage.py` (unlink newly created `"xb"` file on mid-write `OSError`), `backend/app/api/routes/knowledge_base.py` (audit `KB_DOCUMENT_UPLOAD_REJECTED` on malformed multipart `StarletteHTTPException`/`MultiPartException`), `backend/tests/test_models.py` (`Document`/`DocumentChunk` FK/index/column parity checks), `backend/tests/test_knowledge_base_upload.py` (mid-write cleanup & malformed multipart tests), `docs/progress/DAY-15-REPORT.md`, `PROJECT_STATE.md`, and `WORK_LOG.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `99 files already formatted`.
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) -> **88 passed, 15 deselected in 13.39s**.
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite) -> **103 passed, 0 failed, 0 skipped in 90.80s**.
+  - `.\.venv\Scripts\alembic.exe current` (`0003_knowledge_base_documents (head)`) & `alembic check` (`No new upgrade operations detected.`).
+  - `psql` on `sovereign_workbench` -> `assets_count=5`, `docs_count=0`, `users_count=0`, `audits_count=0`.
+- **Results:** Closed both discovered P3-D1 edge-case gaps while preserving all Phase 1–2 behavior and without starting P3-D2 extraction/chunking/embeddings prematurely.
+- **Errors:** Fixed initial test expectation matching `StarletteHTTPException` (`"Missing boundary in multipart."`) vs `fastapi.HTTPException` and Ruff `E501` wrap in `test_models.py` before final 103-test pass.
+- **Decisions:** Track `created = True` inside `LocalDocumentStorage.save_bytes` `"xb"` block so pre-existing files on `FileExistsError` are never unlinked, while mid-write `OSError`s always remove partial files.
+- **Remaining Work:** Commit hardening changes cleanly, push to `origin/main`, verify remote SHA, and await Phase 3 Day 2 (`P3-D2`) authorization.

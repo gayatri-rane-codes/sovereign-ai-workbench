@@ -135,3 +135,31 @@ Phase 3 — Day 01 (Overall Day 15 of 30): Knowledge Base relational + `pgvector
 
 ## 24. Exact Next-Day Starting Point
 - Begin **Phase 3 — Day 2 (Overall Day 16 of 30)**: Inspect `backend/app/knowledge_base/`, `backend/app/models/knowledge_base.py`, `backend/app/ai/router.py`, and `docs/DEVELOPMENT_ROADMAP.md` (`P3-D2`) to implement local document text extraction, chunking, and `nomic-embed-text` pgvector indexing.
+
+---
+
+## 25. Re-Verification, Gap Analysis & Hardening Addendum
+
+### Pre-Existing Verified Baseline (Prior Commits on `main`)
+- **`cd7a58cb51f1f06d73b82ee70f3d9e20e622b5d6`** (`feat(kb): add knowledge base document models, 0003 migration, and secure upload APIs`) and **`01d019aebf58c5878e7bbd74859e51b9a9e5220a`** (`docs(progress): record Day 15 implementation commit hash`) were verified present as ancestors of `main`, with `origin/main` matching `01d019aebf58c5878e7bbd74859e51b9a9e5220a`.
+- Confirmed `Document` and `DocumentChunk` (`Vector(768)` + `page_number` + `uq_document_chunks_doc_chunk_idx`), Alembic `0003_knowledge_base_documents` (`upgrade head`, `downgrade 0002_diagnostic_sessions`, `alembic check`), `POST`/`GET /api/v1/knowledge-base/documents` RBAC/`ADR-008`/validation/SHA-256 deduplication/local storage, and Phase 1–2 preservation were already implemented in the repository.
+
+### Gaps Identified & Changes Made During Re-Verification Task
+1. **Mid-write partial-file cleanup (`backend/app/knowledge_base/storage.py`):** Previously, if `fh.write(raw_bytes)` raised `OSError` after `open(target, "xb")` created a zero-byte or partial file on disk, the partial file was left behind. Updated `LocalDocumentStorage.save_bytes` to track `created = True` after opening `"xb"` and unlink the partial file on `OSError`.
+2. **Malformed multipart auditing (`backend/app/api/routes/knowledge_base.py`):** FastAPI `request.form()` raises `StarletteHTTPException` (`400`) / `MultiPartException` on invalid `multipart/form-data` headers/boundaries; caught cleanly to persist `KB_DOCUMENT_UPLOAD_REJECTED` in `AuditLog` while preserving the `400` response.
+3. **ORM & storage regression test coverage (`backend/tests/test_models.py`, `backend/tests/test_knowledge_base_upload.py`):** Added `Document`/`DocumentChunk` FK/cascade, unique index/constraint, and `NOT NULL` metadata assertions plus `test_local_document_storage_cleans_up_partial_file_on_write_error` and `test_malformed_multipart_payload_returns_400_and_audits`.
+
+### Tests Executed During Re-Verification & Exact Counts
+- `.\.venv\Scripts\ruff.exe check app tests alembic`: `All checks passed!` (`0` errors)
+- `.\.venv\Scripts\ruff.exe format --check app tests alembic`: `99 files already formatted`
+- `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox): **88 passed, 0 failed, 15 deselected** in `13.39s`
+- `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across PostgreSQL + live Ollama): **103 passed, 0 failed, 0 skipped** in `90.80s`
+- `.\.venv\Scripts\alembic.exe current` & `.\.venv\Scripts\alembic.exe check`: `0003_knowledge_base_documents (head)`, `No new upgrade operations detected.`
+- `docker exec sovereign_workbench_postgres psql -U workbench_app -d sovereign_workbench ...`: `assets_count=5`, `docs_count=0`, `users_count=0`, `audits_count=0`
+- `git check-ignore -v .env backend\.venv storage\documents\test.pdf` + secret scan (`Select-String`): pass (`0` secret matches)
+
+### Requirements Explicitly Not Implemented in P3-D1 (Scheduled for P3-D2+)
+- Document text extraction (`pypdf` page extraction, `python-docx` paragraph extraction, CSV/TXT/MD chunking), `nomic-embed-text` embedding generation, `document_chunks` population, vector retrieval, citation synthesis, and enabling agent tool `search_knowledge_base` remain unimplemented (`UPLOADED`, `chunk_count=0`, `search_knowledge_base` = `NOT_IMPLEMENTED`).
+
+### Infrastructure-Dependent Checks Not Completed
+- None: both local Docker PostgreSQL 16 + `pgvector 0.8.7` (`sovereign_workbench_postgres`) and local Ollama (`qwen2.5:3b`, `nomic-embed-text:latest`) were reachable and tested live on host (`103 passed, 0 failed, 0 skipped`).

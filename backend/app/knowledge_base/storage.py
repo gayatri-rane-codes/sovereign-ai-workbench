@@ -50,11 +50,18 @@ class LocalDocumentStorage:
     def save_bytes(self, *, storage_key: str, raw_bytes: bytes) -> None:
         """Safely create directory if needed and persist bytes exclusively without overwriting."""
         target = self.resolve_safe_path(storage_key)
+        created = False
         try:
             self._root.mkdir(parents=True, exist_ok=True)
             with open(target, "xb") as fh:
+                created = True
                 fh.write(raw_bytes)
         except OSError as exc:
+            if created:
+                try:
+                    target.unlink(missing_ok=True)
+                except OSError:
+                    pass
             raise DocumentStorageError("Failed to persist uploaded document locally.") from exc
 
     def delete_file(self, storage_key: str) -> None:

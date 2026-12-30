@@ -7,6 +7,8 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile as StarletteUploadFile
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.formparsers import MultiPartException
 
 from app.core.config import Settings, get_settings_dep
 from app.core.rbac import Capability, require_capability
@@ -94,7 +96,21 @@ async def upload_kb_document(
     storage: LocalDocumentStorage = Depends(get_document_storage_dep),
 ) -> DocumentResponse:
     """Validate and upload an industrial document to the local Knowledge Base."""
-    form = await request.form()
+    try:
+        form = await request.form()
+    except (StarletteHTTPException, MultiPartException) as exc:
+        _audit_rejected_form(
+            db,
+            current_user=current_user,
+            request_path=request.url.path,
+            reason="malformed_multipart_payload",
+        )
+        if isinstance(exc, StarletteHTTPException):
+            raise
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Malformed multipart form-data upload payload.",
+        ) from exc
     try:
         for key in form.keys():
             if key in _FORBIDDEN_UPLOAD_FORM_FIELDS:

@@ -994,3 +994,71 @@ def test_local_document_storage_rejects_path_traversal(tmp_path: Path) -> None:
         storage.resolve_safe_path("sub/file.pdf")
     with pytest.raises(DocumentStorageError):
         storage.resolve_safe_path("not-a-uuid.exe")
+
+
+def test_local_document_storage_cleans_up_partial_file_on_write_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Mid-write OSError during save_bytes deletes the partial file so no orphan stays on disk."""
+    import builtins
+
+    storage = LocalDocumentStorage(tmp_path)
+    key = storage.build_storage_key(uuid.uuid4(), DocumentFormat.TXT)
+    real_open = builtins.open
+
+    class _PartialFailingWriter:
+        def __init__(self, inner: Any) -> None:
+            self._inner = inner
+
+        def __enter__(self) -> "_PartialFailingWriter":
+            return self
+
+        def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+            self._inner.__exit__(exc_type, exc, tb)
+
+        def write(self, data: bytes) -> int:
+            self._inner.write(data[:4])
+            raise OSError("Simulated disk full during write")
+
+    def _patched_open(file: Any, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
+        fh = real_open(file, mode, *args, **kwargs)
+        if mode == "xb":
+            return _PartialFailingWriter(fh)
+        return fh
+
+    monkeypatch.setattr(builtins, "open", _patched_open)
+
+    with pytest.raises(DocumentStorageError):
+        storage.save_bytes(storage_key=key, raw_bytes=b"partial-write-payload")
+
+    assert not (tmp_path / key).exists()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_malformed_multipart_payload_returns_400_and_audits(tmp_path: Path) -> None:
+    """Malformed multipart boundary/headers return 400 Bad Request cleanly with audit log."""
+    store = _KBTestStore()
+    storage_dir = tmp_path / "kb_docs"
+    app = _build_kb_test_app(store, storage_dir)
+    _, engineer_token = _seed_actor(
+        store,
+        role=UserRole.ENGINEER,
+        department="Machining",
+        machine_codes=["CNC-001"],
+    )
+
+    code, payload = _asgi_bytes_request(
+        app,
+        "POST",
+        "/api/v1/knowledge-base/documents",
+        raw_body=b"--not-a-valid-multipart-stream",
+        headers={
+            "Authorization": f"Bearer {engineer_token}",
+            "Content-Type": "multipart/form-data",
+        },
+    )
+    assert code == 400
+    assert isinstance(payload.get("detail"), str)
+    assert "boundary" in payload["detail"].lower() or "multipart" in payload["detail"].lower()
+    assert any(a.action == "KB_DOCUMENT_UPLOAD_REJECTED" for a in store.audit_logs)

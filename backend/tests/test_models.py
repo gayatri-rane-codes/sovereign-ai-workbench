@@ -77,6 +77,12 @@ def test_foreign_key_relationships_and_cascades() -> None:
     audit_fks = {fk.column.table.name: fk.ondelete for fk in AuditLog.__table__.foreign_keys}
     assert audit_fks == {"users": "SET NULL"}
 
+    doc_fks = {fk.column.table.name: fk.ondelete for fk in Document.__table__.foreign_keys}
+    assert doc_fks == {"assets": "CASCADE", "users": "SET NULL"}
+
+    chunk_fks = {fk.column.table.name: fk.ondelete for fk in DocumentChunk.__table__.foreign_keys}
+    assert chunk_fks == {"documents": "CASCADE"}
+
     assert "machine_scopes" in User.__mapper__.relationships
     assert "audit_logs" in User.__mapper__.relationships
     assert "telemetry_readings" in Asset.__mapper__.relationships
@@ -84,20 +90,37 @@ def test_foreign_key_relationships_and_cascades() -> None:
     assert "machine_events" in Asset.__mapper__.relationships
     assert "error_logs" in Asset.__mapper__.relationships
     assert "maintenance_records" in Asset.__mapper__.relationships
+    assert "chunks" in Document.__mapper__.relationships
+    assert "document" in DocumentChunk.__mapper__.relationships
 
 
 def test_unique_constraints_and_indexes_defined() -> None:
-    """Unique constraints enforce email, asset_id, and (user_id, asset_id) uniqueness."""
+    """Unique constraints enforce email, asset_id, scopes, doc hashes/keys, and chunk indexes."""
     user_email_idx = next(idx for idx in User.__table__.indexes if idx.name == "ix_users_email")
     assert user_email_idx.unique is True
 
     asset_id_idx = next(idx for idx in Asset.__table__.indexes if idx.name == "ix_assets_asset_id")
     assert asset_id_idx.unique is True
 
+    doc_sha_idx = next(
+        idx for idx in Document.__table__.indexes if idx.name == "ix_documents_sha256_checksum"
+    )
+    assert doc_sha_idx.unique is True
+
+    doc_key_idx = next(
+        idx for idx in Document.__table__.indexes if idx.name == "ix_documents_storage_key"
+    )
+    assert doc_key_idx.unique is True
+
     scope_uqs = [
         c for c in UserMachineScope.__table__.constraints if isinstance(c, UniqueConstraint)
     ]
     assert any({col.name for col in uq.columns} == {"user_id", "asset_id"} for uq in scope_uqs)
+
+    chunk_uqs = [c for c in DocumentChunk.__table__.constraints if isinstance(c, UniqueConstraint)]
+    assert any(
+        {col.name for col in uq.columns} == {"document_id", "chunk_index"} for uq in chunk_uqs
+    )
 
 
 def test_required_columns_and_timezone_aware_timestamps() -> None:
@@ -128,6 +151,37 @@ def test_required_columns_and_timezone_aware_timestamps() -> None:
             "status",
         },
         "audit_logs": {"id", "action", "resource_type", "outcome", "created_at"},
+        "documents": {
+            "id",
+            "original_filename",
+            "storage_key",
+            "file_format",
+            "mime_type",
+            "file_size_bytes",
+            "sha256_checksum",
+            "asset_id",
+            "machine_id",
+            "machine_type",
+            "department",
+            "version",
+            "access_level",
+            "status",
+            "chunk_count",
+            "created_at",
+            "updated_at",
+        },
+        "document_chunks": {
+            "id",
+            "document_id",
+            "chunk_index",
+            "chunk_text",
+            "machine_id",
+            "machine_type",
+            "department",
+            "version",
+            "access_level",
+            "created_at",
+        },
     }
 
     for table_name, required_cols in required_by_table.items():
