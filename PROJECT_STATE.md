@@ -1,9 +1,9 @@
 # PROJECT_STATE.md
 
-- **Current Phase:** Phase 2 — Agentic AI (**COMPLETED AND VERIFIED**, Days 08–14)
-- **Current Day:** Day 14 of 30 (`COMPLETED AND VERIFIED`)
-- **Current Task:** Phase 2 E2E agentic integration, automated security testing, trace-summary key alignment fix, and formal Phase 2 completion review
-- **Current Implementation Status:** Phase 2 (Days 08–14) is COMPLETED AND VERIFIED against PostgreSQL 16 + `pgvector` and local Ollama (`94 passed, 0 failed, 0 skipped`, `ruff` clean, `alembic check` clean at `0002_diagnostic_sessions`); awaiting project-owner and ChatGPT review before Phase 3 (Day 15) authorization.
+- **Current Phase:** Phase 3 — RAG & Application Integration (`IN PROGRESS`, Day 15 complete)
+- **Current Day:** Day 15 of 30 (`COMPLETED AND VERIFIED` — `P3-D1`)
+- **Current Task:** Phase 3 Day 1 Knowledge Base ORM models (`Document`, `DocumentChunk`), Alembic migration `0003_knowledge_base_documents`, strict upload validation, atomic local storage, and RBAC/ADR-008 upload & metadata APIs
+- **Current Implementation Status:** Phase 1 (Days 01–07) and Phase 2 (Days 08–14) are COMPLETED AND VERIFIED; Phase 3 Day 1 (Day 15 / `P3-D1`) is COMPLETED AND VERIFIED against PostgreSQL 16 + `pgvector(768)` and local Ollama (`101 passed, 0 failed, 0 skipped`, `ruff` clean, `alembic check` clean at `0003_knowledge_base_documents`). Ready for project-owner and ChatGPT review before Phase 3 Day 2 (Day 16) authorization.
 
 ## Subtasks Status
 
@@ -29,9 +29,10 @@
 - [x] Phase 2 Day 5 (Day 12) — RBAC-Aware `ToolExecutor`, Target-Machine Locking & Per-Tool Auditing: Bound authenticated `current_user` and server-locked `target_machine_id` inside `ToolExecutionContext`, mapped per-tool `Capability` checks on `ToolDefinition`, blocked unauthorized machine targets and LLM `machine_id` override attempts (`REJECTED` + `AuditLog`), audited all tool executions and denials in `AuditLog`, and verified unit + PostgreSQL integration security tests (`86 passed, 0 failed, 0 skipped in 54.70s`, Ruff & Alembic clean)
 - [x] Phase 2 Day 6 (Day 13) — Prompt-Injection Defenses & Execution Boundaries: Implemented `backend/app/agent/security.py` (`sanitize_untrusted_text`, `sanitize_untrusted_data`, `wrap_untrusted_user_query`, `wrap_untrusted_tool_observation`), hardened planner system instructions and strict output schema validation, audited `AGENT_PROMPT_INJECTION_SANITIZED`, and verified adversarial payloads across logs, maintenance notes, alerts, events, telemetry metadata, and user prompts (`92 passed, 0 failed, 0 skipped in 66.97s`, Ruff & Alembic clean)
 - [x] Phase 2 Day 7 (Day 14) — Agent Integration, Automated Security Testing & Phase 2 Completion Review: Aligned `summarize_tool_result` & `_collect_factual_metadata` keys in `planner.py` with `tools.py`, verified full real-lifespan FastAPI + PostgreSQL + live Ollama `qwen2.5:3b` E2E workflow (`test_phase2_e2e_postgres_and_ollama.py`), passed all `94` unfiltered pytest tests (`0 failed, 0 skipped`), and completed formal Phase 2 review (`DAY-14-REPORT.md`)
+- [x] Phase 3 Day 1 (Day 15) — Knowledge Base Architecture & Secure Document Upload APIs: Implemented `Document` and `DocumentChunk` (`Vector(768)`) ORM models, `0003_knowledge_base_documents` migration, strict upload validator (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`), SHA-256 deduplication, opaque `LocalDocumentStorage` with orphan cleanup, RBAC/`ADR-008` `/api/v1/knowledge-base/documents` endpoints, and unit/PostgreSQL tests (`101 passed, 0 failed, 0 skipped`, Ruff & Alembic clean)
 
 ### Incomplete Subtasks
-- [ ] Phase 3 Day 1 (Day 15 of 30): Awaiting Phase 2 closeout review and project-owner authorization (Knowledge base `Document` / `DocumentChunk` `pgvector(768)` models, migrations & upload APIs)
+- [ ] Phase 3 Day 2 (Day 16 of 30): Document text extraction, chunking, and `nomic-embed-text` `pgvector(768)` indexing pipeline (awaiting Day 16 authorization)
 
 ## Workspace & Module State
 
@@ -48,15 +49,16 @@
   - `backend/app/services/audit_service.py` (`sanitize_audit_metadata`, `record_audit_event`, `query_audit_logs`)
   - `backend/app/services/auth_service.py` (`register_user`, `authenticate_user`, `create_user_by_admin`, `assign_user_machines`, `list_users`)
   - `backend/app/schemas/auth.py`, `backend/app/schemas/asset.py`, `backend/app/schemas/audit.py`
-  - `backend/app/api/routes/auth.py`, `admin_users.py`, `assets.py`, `audit.py`, `telemetry.py`, `system.py`, `diagnostics.py`
+  - `backend/app/api/routes/auth.py`, `admin_users.py`, `assets.py`, `audit.py`, `telemetry.py`, `system.py`, `diagnostics.py`, `knowledge_base.py`
   - `backend/app/simulator/` (`__init__.py`, `profiles.py`, `generator.py`, `service.py`)
   - `backend/app/ai/` (`__init__.py`, `exceptions.py`, `schemas.py`, `interfaces.py`, `ollama_provider.py`, `evaluation.py`, `router.py`)
   - `backend/app/agent/` (`__init__.py`, `schemas.py`, `registry.py`, `tools.py`, `executor.py`, `planner.py`, `security.py`)
+  - `backend/app/knowledge_base/` (`__init__.py`, `validation.py`, `storage.py`, `service.py`)
   - `backend/app/services/diagnostic_service.py` (`create_and_run_diagnostic_session`, `get_diagnostic_session`)
-  - `backend/app/schemas/health.py`, `telemetry.py`, `system.py`, `diagnostic.py` (`HealthResponse`, `DatabaseHealthResponse`, telemetry/alert/event/fault, system health/sovereignty, and 7-section `DiagnosticReport` schemas)
+  - `backend/app/schemas/health.py`, `telemetry.py`, `system.py`, `diagnostic.py`, `knowledge_base.py` (`HealthResponse`, `DatabaseHealthResponse`, telemetry/alert/event/fault, system health/sovereignty, 7-section `DiagnosticReport`, and Knowledge Base upload/metadata schemas)
   - `backend/app/api/routes/health.py` (`/health`, `/health/db`)
-  - `backend/app/models/` (`enums.py`, `user.py`, `asset.py`, `telemetry.py`, `operations.py`, `diagnostic.py`, `__init__.py` — 11 ORM models)
-  - `backend/alembic/` (`env.py`, `alembic.ini`, `versions/0001_initial_schema.py`, `versions/0002_diagnostic_sessions.py`)
+  - `backend/app/models/` (`enums.py`, `user.py`, `asset.py`, `telemetry.py`, `operations.py`, `diagnostic.py`, `knowledge_base.py`, `__init__.py` — 13 ORM models)
+  - `backend/alembic/` (`env.py`, `alembic.ini`, `versions/0001_initial_schema.py`, `versions/0002_diagnostic_sessions.py`, `versions/0003_knowledge_base_documents.py`)
   - `backend/app/db/seed.py` (`INITIAL_ASSET_IDS`, `seed_initial_assets`, `run_seed`)
 
 ## File Inventory
@@ -194,7 +196,20 @@
 - `backend/tests/test_phase2_e2e_postgres_and_ollama.py`
 - `docs/progress/DAY-14-REPORT.md`
 
-### Files Modified (Day 2–Day 14)
+### Files Created (Day 15)
+- `backend/app/models/knowledge_base.py`
+- `backend/alembic/versions/0003_knowledge_base_documents.py`
+- `backend/app/schemas/knowledge_base.py`
+- `backend/app/knowledge_base/__init__.py`
+- `backend/app/knowledge_base/validation.py`
+- `backend/app/knowledge_base/storage.py`
+- `backend/app/knowledge_base/service.py`
+- `backend/app/api/routes/knowledge_base.py`
+- `backend/tests/test_knowledge_base_upload.py`
+- `backend/tests/test_knowledge_base_postgres_integration.py`
+- `docs/progress/DAY-15-REPORT.md`
+
+### Files Modified (Day 2–Day 15)
 - `backend/app/agent/` (`__init__.py`, `executor.py`, `planner.py` — Day 13 prompt-injection wrappers, output schema checks & sanitization; Day 14 trace-summary & factual metadata key alignment; Day 12 RBAC & machine lock enforcement)
 - `backend/app/services/diagnostic_service.py` (Day 12 bound context & Day 13 `AGENT_PROMPT_INJECTION_SANITIZED` auditing)
 - `backend/app/models/enums.py` & `backend/app/models/__init__.py` (Day 11 `DiagnosticSession` / `DiagnosticTrace` exports)
@@ -218,33 +233,34 @@
 - `NEXT_ACTIONS.md`
 
 ### Files Still Pending
-- Local RAG pipeline (`backend/app/knowledge_base/` — Phase 3 Days 15–19)
+- Local RAG extraction, chunking, embedding & retrieval pipeline (`backend/app/knowledge_base/` — Phase 3 Days 16–19)
 - Frontend SCADA console (`frontend/` — Phase 3 Days 20–21)
 
 ## Verification & Test Status
 
 - **Tests Executed:**
-  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandboxed unit & ASGI tests): **80 passed, 14 deselected in 9.24s**
-  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 11 PostgreSQL integration tests, and 6 live local Ollama checks including real-lifespan E2E): **94 passed, 0 failed, 0 skipped in 78.13s**
-  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic`: **All checks passed!** (`0` errors, `89 files already formatted`)
-  - `.\.venv\Scripts\alembic.exe current` & `alembic check`: **PASS** (`0002_diagnostic_sessions (head)`, `No new upgrade operations detected.`)
-  - `sovereign_workbench` integrity check: `assets=5`, `users=0`, `readings=0`, `diag_sessions=0`, `audits=0`
-  - Secret scan (`Select-String`) & `.gitignore` check: **PASS** (`0` secrets; `.env` and `backend/.venv` ignored)
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandboxed unit & ASGI tests): **86 passed, 15 deselected in 11.69s**
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 12 PostgreSQL integration tests, and 6 live local Ollama checks including real-lifespan E2E): **101 passed, 0 failed, 0 skipped in 81.11s**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic`: **All checks passed!** (`0` errors, `99 files already formatted`)
+  - `.\.venv\Scripts\alembic.exe current` & `alembic check`: **PASS** (`0003_knowledge_base_documents (head)`, `No new upgrade operations detected.`)
+  - `sovereign_workbench` integrity check: `assets=5`, `documents=0`, `users=0`, `audit_logs=0`
+  - Secret scan (`Select-String`) & `.gitignore` check: **PASS** (`0` secrets; `.env`, `backend/.venv`, and `storage/` ignored)
 - **Known Limitations / Warnings:**
-  - `search_knowledge_base` returns an explicit `NOT_IMPLEMENTED` Phase 3 placeholder until RAG indexing and retrieval are built in Days 15–18 (future RAG chunks must also pass through `sanitize_untrusted_text` / untrusted wrappers).
+  - Uploaded documents remain `UPLOADED` (`chunk_count=0`) until Day 16–17 RAG extraction, chunking, embedding, and indexing are implemented.
+  - `search_knowledge_base` returns an explicit `NOT_IMPLEMENTED` placeholder until RAG indexing and retrieval are built in Days 16–18 (future RAG chunks must also pass through `sanitize_untrusted_text` / untrusted wrappers).
   - `MultimodalVisionProvider` and `OCRProvider` remain unimplemented (`is_implemented = False`) per `ADR-002`.
   - `/system/sovereignty` reports `air_gapped_verified = False` until physical/firewall zero-egress verification is executed in Phase 4 (Day 26).
   - Docker Desktop `docker_data.vhdx` remains on `C:\` vs `E:\`.
-- **Current Blockers:** None blocking Phase 3 Day 1 (Day 15) start once authorized.
+- **Current Blockers:** None blocking Phase 3 Day 2 (Day 16) start once authorized.
 
 ## Git State
 
-- **Last Successful Git Commit:** `009d396fcccee5f4df27ff0080982577ae8a33d1` (`test(phase2): verify full E2E Postgres+Ollama workflow, fix trace keys, and close Phase 2`)
-- **Last Successful Git Push:** `origin/main` synced with `009d396fcccee5f4df27ff0080982577ae8a33d1` and follow-up state-sync commit
+- **Last Successful Git Commit:** Pending Day 15 commit (previous Phase 2 closeout was `009d396fcccee5f4df27ff0080982577ae8a33d1` / `1e828fb764997962a568bb80e34f77f5adba4ac6`)
+- **Last Successful Git Push:** Pending Day 15 push
 
 ## Exact Next Action
 
-Await ChatGPT and project owner review of Phase 2 (`docs/progress/DAY-14-REPORT.md`) and explicit authorization to begin **Phase 3 — Day 1 (Day 15 of 30): Knowledge Base Architecture & Upload APIs**.
+Commit & push Phase 3 Day 1 (`P3-D1`), then await ChatGPT and project owner review before **Phase 3 — Day 2 (Day 16 of 30): Document Text Extraction, Chunking & `pgvector` Embedding Indexing**.
 
 ## Runtime Prerequisites (Phase 2)
 

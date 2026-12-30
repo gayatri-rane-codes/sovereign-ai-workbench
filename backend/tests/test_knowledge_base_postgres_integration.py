@@ -1,0 +1,325 @@
+"""Isolated live PostgreSQL integration tests for Day 15 KB models, migrations, and APIs."""
+
+import json
+import uuid
+from pathlib import Path
+from typing import Any
+
+import psycopg
+import pytest
+from alembic.config import Config
+from fastapi import FastAPI
+from psycopg import sql
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from alembic import command
+from app.core.config import Settings
+from app.core.security import create_access_token, hash_password
+from app.db.seed import seed_initial_assets
+from app.db.session import create_db_engine, create_session_factory, get_db_dep
+from app.knowledge_base import LocalDocumentStorage, get_document_storage_dep
+from app.main import create_app
+from app.models.asset import Asset
+from app.models.enums import DocumentStatus, UserRole
+from app.models.knowledge_base import EMBEDDING_DIMENSION, Document, DocumentChunk
+from app.models.operations import AuditLog
+from app.models.user import User, UserMachineScope
+from tests.test_knowledge_base_upload import _build_valid_pdf_bytes, _encode_multipart_formdata
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+TEMP_DB_NAME = "sovereign_workbench_day15_kb_test"
+
+
+async def _asgi_bytes_request_async(
+    application: FastAPI,
+    method: str,
+    path: str,
+    *,
+    raw_body: bytes = b"",
+    headers: dict[str, str] | None = None,
+) -> tuple[int, Any]:
+    """Run one ASGI HTTP call asynchronously for PostgreSQL integration tests."""
+    req_headers: list[tuple[bytes, bytes]] = []
+    for key, val in (headers or {}).items():
+        req_headers.append((key.lower().encode("ascii"), val.encode("ascii")))
+
+    messages: list[dict[str, Any]] = []
+    sent_body = False
+
+    async def receive() -> dict[str, Any]:
+        nonlocal sent_body
+        if not sent_body:
+            sent_body = True
+            return {"type": "http.request", "body": raw_body, "more_body": False}
+        return {"type": "http.disconnect"}
+
+    async def send(message: dict[str, Any]) -> None:
+        messages.append(message)
+
+    path_only, _, query_str = path.partition("?")
+    scope: dict[str, Any] = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": method.upper(),
+        "scheme": "http",
+        "path": path_only,
+        "raw_path": path_only.encode("ascii"),
+        "query_string": query_str.encode("ascii"),
+        "root_path": "",
+        "headers": req_headers,
+        "client": ("127.0.0.1", 12345),
+        "server": ("testserver", 80),
+    }
+
+    await application(scope, receive, send)
+
+    start_msg = next(msg for msg in messages if msg["type"] == "http.response.start")
+    body_bytes = b"".join(
+        msg.get("body", b"") for msg in messages if msg["type"] == "http.response.body"
+    )
+    decoded_body: Any = None
+    if body_bytes:
+        try:
+            decoded_body = json.loads(body_bytes.decode("utf-8"))
+        except json.JSONDecodeError:
+            decoded_body = body_bytes.decode("utf-8", errors="replace")
+    return int(start_msg["status"]), decoded_body
+
+
+@pytest.mark.postgres
+async def test_kb_migration_pgvector_upload_api_and_audit_postgres(tmp_path: Path) -> None:
+    """Verify 0003 migration lifecycle, pgvector(768), upload API, and audit persistence."""
+    base_settings = Settings()
+    admin_dsn = (
+        f"postgresql://{base_settings.POSTGRES_USER}:"
+        f"{base_settings.POSTGRES_PASSWORD.get_secret_value()}"
+        f"@{base_settings.POSTGRES_HOST}:{base_settings.POSTGRES_PORT}/{base_settings.POSTGRES_DB}"
+    )
+    test_db_url = (
+        f"postgresql+psycopg://{base_settings.POSTGRES_USER}:"
+        f"{base_settings.POSTGRES_PASSWORD.get_secret_value()}"
+        f"@{base_settings.POSTGRES_HOST}:{base_settings.POSTGRES_PORT}/{TEMP_DB_NAME}"
+    )
+
+    with psycopg.connect(admin_dsn, autocommit=True) as conn:
+        conn.execute(
+            sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(TEMP_DB_NAME))
+        )
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(TEMP_DB_NAME)))
+
+    try:
+        alembic_cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+        alembic_cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+        alembic_cfg.set_main_option("sqlalchemy.url", test_db_url)
+        command.upgrade(alembic_cfg, "head")
+        command.downgrade(alembic_cfg, "0002_diagnostic_sessions")
+        command.upgrade(alembic_cfg, "head")
+
+        # Verify pgvector extension & Vector(768) column type directly
+        test_pg_dsn = (
+            f"postgresql://{base_settings.POSTGRES_USER}:"
+            f"{base_settings.POSTGRES_PASSWORD.get_secret_value()}"
+            f"@{base_settings.POSTGRES_HOST}:{base_settings.POSTGRES_PORT}/{TEMP_DB_NAME}"
+        )
+        with psycopg.connect(test_pg_dsn) as conn:
+            ext_row = conn.execute(
+                "SELECT extname FROM pg_extension WHERE extname = 'vector'"
+            ).fetchone()
+            assert ext_row == ("vector",)
+            col_type_row = conn.execute(
+                "SELECT format_type(atttypid, atttypmod) FROM pg_attribute "
+                "WHERE attrelid = 'document_chunks'::regclass AND attname = 'embedding'"
+            ).fetchone()
+            assert col_type_row == (f"vector({EMBEDDING_DIMENSION})",)
+
+        engine = create_db_engine(test_db_url)
+        session_factory = create_session_factory(engine)
+        try:
+            with session_factory() as db:
+                with db.begin():
+                    seed_initial_assets(db)
+                    engineer = User(
+                        name="Day15 Postgres Engineer",
+                        email="day15.eng@plant.local",
+                        department="Machining",
+                        role=UserRole.ENGINEER.value,
+                        hashed_password=hash_password("EngineerPass!123"),
+                        is_active=True,
+                    )
+                    viewer = User(
+                        name="Day15 Postgres Viewer",
+                        email="day15.viewer@plant.local",
+                        department="Machining",
+                        role=UserRole.VIEWER.value,
+                        hashed_password=hash_password("ViewerPass!123"),
+                        is_active=True,
+                    )
+                    db.add(engineer)
+                    db.add(viewer)
+                    db.flush()
+
+                    cnc_asset = db.scalar(select(Asset).where(Asset.asset_id == "CNC-001"))
+                    assert cnc_asset is not None
+                    db.add(UserMachineScope(user_id=engineer.id, asset_id=cnc_asset.id))
+                    db.add(UserMachineScope(user_id=viewer.id, asset_id=cnc_asset.id))
+
+                    engineer_id = engineer.id
+                    viewer_id = viewer.id
+
+            storage_dir = tmp_path / "pg_kb_docs"
+            app_settings = Settings(
+                DATABASE_URL=test_db_url,
+                DOCUMENT_STORAGE_PATH=str(storage_dir),
+                MAX_UPLOAD_SIZE_MB=25,
+            )
+            application = create_app(settings_override=app_settings)
+
+            def _override_db() -> Any:
+                with session_factory() as session:
+                    yield session
+
+            application.dependency_overrides[get_db_dep] = _override_db
+            application.dependency_overrides[get_document_storage_dep] = lambda: (
+                LocalDocumentStorage(storage_dir)
+            )
+
+            eng_token, _ = create_access_token(
+                subject=str(engineer_id),
+                role=UserRole.ENGINEER.value,
+                settings=app_settings,
+            )
+            viewer_token, _ = create_access_token(
+                subject=str(viewer_id),
+                role=UserRole.VIEWER.value,
+                settings=app_settings,
+            )
+
+            pdf_bytes = _build_valid_pdf_bytes("CNC-001 Bearing Service Manual")
+            body, ctype = _encode_multipart_formdata(
+                fields={
+                    "machine_id": "CNC-001",
+                    "machine_type": "CNC Milling Machine",
+                    "department": "Machining",
+                    "version": "1.0",
+                    "access_level": "CONFIDENTIAL",
+                },
+                files={"file": ("cnc001_service.pdf", pdf_bytes, "application/pdf")},
+            )
+
+            # 1. VIEWER denied -> 403
+            v_code, _ = await _asgi_bytes_request_async(
+                application,
+                "POST",
+                "/api/v1/knowledge-base/documents",
+                raw_body=body,
+                headers={"Authorization": f"Bearer {viewer_token}", "Content-Type": ctype},
+            )
+            assert v_code == 403
+
+            # 2. ENGINEER valid PDF upload -> 201
+            code, created = await _asgi_bytes_request_async(
+                application,
+                "POST",
+                "/api/v1/knowledge-base/documents",
+                raw_body=body,
+                headers={"Authorization": f"Bearer {eng_token}", "Content-Type": ctype},
+            )
+            assert code == 201, created
+            doc_id = uuid.UUID(created["id"])
+            assert created["status"] == DocumentStatus.UPLOADED.value
+            assert created["chunk_count"] == 0
+            assert (storage_dir / created["storage_key"]).read_bytes() == pdf_bytes
+
+            # 3. Duplicate checksum -> 409
+            dup_code, _ = await _asgi_bytes_request_async(
+                application,
+                "POST",
+                "/api/v1/knowledge-base/documents",
+                raw_body=body,
+                headers={"Authorization": f"Bearer {eng_token}", "Content-Type": ctype},
+            )
+            assert dup_code == 409
+
+            # 4. GET list & detail respect ADR-008
+            e_get_code, e_doc = await _asgi_bytes_request_async(
+                application,
+                "GET",
+                f"/api/v1/knowledge-base/documents/{doc_id}",
+                headers={"Authorization": f"Bearer {eng_token}"},
+            )
+            assert e_get_code == 200
+            assert e_doc["id"] == str(doc_id)
+
+            v_get_code, _ = await _asgi_bytes_request_async(
+                application,
+                "GET",
+                f"/api/v1/knowledge-base/documents/{doc_id}",
+                headers={"Authorization": f"Bearer {viewer_token}"},
+            )
+            assert v_get_code == 403
+
+            # 5. DocumentChunk Vector(768) persistence, unique chunk idx, cascade delete
+            vector_768 = [0.001] * EMBEDDING_DIMENSION
+            with session_factory() as db:
+                with db.begin():
+                    chunk = DocumentChunk(
+                        document_id=doc_id,
+                        chunk_index=0,
+                        chunk_text="Inspect main spindle bearing clearance every 500 hours.",
+                        page_number=1,
+                        embedding=vector_768,
+                        machine_id="CNC-001",
+                        machine_type="CNC Milling Machine",
+                        department="Machining",
+                        version="1.0",
+                        access_level="CONFIDENTIAL",
+                        metadata_json={"section": "3.2", "page": 1},
+                    )
+                    db.add(chunk)
+
+                with pytest.raises(IntegrityError):
+                    with db.begin():
+                        db.add(
+                            DocumentChunk(
+                                document_id=doc_id,
+                                chunk_index=0,
+                                chunk_text="Duplicate chunk index",
+                                page_number=1,
+                                embedding=vector_768,
+                                machine_id="CNC-001",
+                                machine_type="CNC Milling Machine",
+                                department="Machining",
+                                version="1.0",
+                                access_level="CONFIDENTIAL",
+                                metadata_json={},
+                            )
+                        )
+
+                audits = list(db.scalars(select(AuditLog)))
+                actions = {a.action for a in audits}
+                assert "KB_DOCUMENT_UPLOADED" in actions
+                assert "KB_DOCUMENT_DUPLICATE_REJECTED" in actions
+                assert "RBAC_AUTHORIZATION_DENIED" in actions
+                assert "KB_DOCUMENT_ACCESS_DENIED" in actions
+
+                # Delete parent document and verify cascading chunk deletion
+                doc_row = db.scalar(select(Document).where(Document.id == doc_id))
+                assert doc_row is not None
+                db.delete(doc_row)
+                db.commit()
+
+                remaining_chunks = list(
+                    db.scalars(select(DocumentChunk).where(DocumentChunk.document_id == doc_id))
+                )
+                assert remaining_chunks == []
+        finally:
+            engine.dispose()
+    finally:
+        with psycopg.connect(admin_dsn, autocommit=True) as conn:
+            conn.execute(
+                sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
+                    sql.Identifier(TEMP_DB_NAME)
+                )
+            )

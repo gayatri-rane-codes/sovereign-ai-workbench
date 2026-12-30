@@ -44,11 +44,12 @@ Ordered backlog of upcoming engineering tasks. Only tasks verified complete shou
 
 ---
 
-## Phase 3 — RAG & Application Integration (Queued)
+## Phase 3 — RAG & Application Integration (`IN PROGRESS`)
 
 | Task ID | Description | Priority | Dependencies | Completion Criteria | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| P3-D1 | Implement `Document` & `DocumentChunk` (`pgvector(768)`) ORM models, migrations, and validated upload API (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`) | High | P2-D7 + Owner Approval | Models, migrations, validation, and role restrictions pass tests | PENDING |
+| P3-D1 | Implement `Document` & `DocumentChunk` (`pgvector(768)`) ORM models, migrations, and validated upload API (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`) | High | P2-D7 + Owner Approval | Models, migrations, validation, and role restrictions pass tests | DONE |
+| P3-D2 | Implement local document text extraction, deterministic chunking, `nomic-embed-text` `pgvector(768)` indexing, and status lifecycle | High | P3-D1 + Owner Approval | Extraction, chunking, embeddings, and `INDEXED`/`FAILED` lifecycle pass unit & PostgreSQL+Ollama tests | PENDING |
 
 ---
 

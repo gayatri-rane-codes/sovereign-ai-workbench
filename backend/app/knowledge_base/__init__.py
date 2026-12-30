@@ -1,0 +1,56 @@
+"""Knowledge Base validation, local document storage, and metadata services."""
+
+from app.knowledge_base.service import (
+    AssetNotFoundError,
+    DocumentAuthorizationError,
+    DocumentPersistenceError,
+    DuplicateDocumentError,
+    get_accessible_document,
+    get_document_storage_dep,
+    list_accessible_documents,
+    to_document_response,
+    upload_knowledge_document,
+)
+from app.knowledge_base.storage import DocumentStorageError, LocalDocumentStorage
+from app.knowledge_base.validation import (
+    ALLOWED_MIME_BY_FORMAT,
+    DocumentTooLargeError,
+    DocumentValidationError,
+    EmptyDocumentError,
+    InvalidDocumentFilenameError,
+    MalformedDocumentContentError,
+    UnsupportedDocumentFormatError,
+    ValidatedUploadPayload,
+    compute_sha256_hex,
+    validate_file_content,
+    validate_mime_type,
+    validate_upload_filename,
+    validate_uploaded_document,
+)
+
+__all__ = [
+    "ALLOWED_MIME_BY_FORMAT",
+    "AssetNotFoundError",
+    "DocumentAuthorizationError",
+    "DocumentPersistenceError",
+    "DocumentStorageError",
+    "DocumentTooLargeError",
+    "DocumentValidationError",
+    "DuplicateDocumentError",
+    "EmptyDocumentError",
+    "InvalidDocumentFilenameError",
+    "LocalDocumentStorage",
+    "MalformedDocumentContentError",
+    "UnsupportedDocumentFormatError",
+    "ValidatedUploadPayload",
+    "compute_sha256_hex",
+    "get_accessible_document",
+    "get_document_storage_dep",
+    "list_accessible_documents",
+    "to_document_response",
+    "upload_knowledge_document",
+    "validate_file_content",
+    "validate_mime_type",
+    "validate_upload_filename",
+    "validate_uploaded_document",
+]

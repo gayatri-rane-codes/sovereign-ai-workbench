@@ -65,3 +65,22 @@ class DiagnosticSessionStatus(StrEnum):
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
     MAX_ITERATIONS_REACHED = "MAX_ITERATIONS_REACHED"
+
+
+class DocumentFormat(StrEnum):
+    """Supported local Knowledge Base source document formats."""
+
+    PDF = "pdf"
+    DOCX = "docx"
+    TXT = "txt"
+    MD = "md"
+    CSV = "csv"
+
+
+class DocumentStatus(StrEnum):
+    """Processing lifecycle states for Knowledge Base documents."""
+
+    UPLOADED = "UPLOADED"
+    INDEXING = "INDEXING"
+    INDEXED = "INDEXED"
+    FAILED = "FAILED"

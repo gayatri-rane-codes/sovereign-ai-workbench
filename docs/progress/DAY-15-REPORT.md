@@ -1,0 +1,137 @@
+# DAY-15 REPORT — Knowledge Base Architecture & Secure Document Upload APIs
+
+- **Date:** 2026-12-30
+- **Phase:** Phase 3 — RAG & Application Integration (Day 01 of Phase 3)
+- **Day:** Day 15 of 30
+- **Overall Day Status:** COMPLETED
+
+## 1. Phase and Day
+Phase 3 — Day 01 (Overall Day 15 of 30): Knowledge Base relational + `pgvector(768)` database architecture, Alembic migration, strict file validation, opaque local storage, and RBAC/ADR-008-enforced upload & metadata APIs.
+
+## 2. Objectives
+- Design and implement `Document` and `DocumentChunk` SQLAlchemy 2.0 ORM models with `Vector(768)` matching `ADR-009` (`nomic-embed-text:latest`).
+- Create additive Alembic migration `0003_knowledge_base_documents` revising `0002_diagnostic_sessions`.
+- Implement strict local document validation (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`), SHA-256 deduplication (`409`), safe opaque local binary storage, and transaction-safe orphan file cleanup.
+- Expose versioned FastAPI upload & metadata endpoints enforcing `Capability.MANAGE_KNOWLEDGE_BASE` / `Capability.SEARCH_KNOWLEDGE_BASE`, machine-level isolation, `ADR-008` classification/department access rules, forged-field rejection (`422`), and `AuditLog` persistence.
+- Preserve existing Phase 1–2 behavior including `search_knowledge_base` remaining `NOT_IMPLEMENTED` until RAG retrieval is implemented in subsequent Phase 3 days.
+
+## 3. Tasks Attempted
+- Added `storage/` exclusion to `.gitignore`.
+- Extended `DocumentFormat` (`pdf`, `docx`, `txt`, `md`, `csv`) and `DocumentStatus` (`UPLOADED`, `INDEXING`, `INDEXED`, `FAILED`) enums and created `Document` / `DocumentChunk` ORM models (`EMBEDDING_DIMENSION = 768`).
+- Authored additive Alembic migration `0003_knowledge_base_documents.py` and verified `upgrade head` -> `downgrade 0002_diagnostic_sessions` -> `upgrade head` on disposable DB and dev DB.
+- Built `backend/app/schemas/knowledge_base.py`, `backend/app/knowledge_base/{validation,storage,service,__init__}.py`, and `backend/app/api/routes/knowledge_base.py`.
+- Updated `test_models.py` (13 tables) and `test_migrations_and_seed.py` (`0003_knowledge_base_documents` head), plus created `test_knowledge_base_upload.py` and `test_knowledge_base_postgres_integration.py`.
+- Ran Ruff lint & format checks, sandboxed unit/API pytest suite, full unfiltered host pytest suite across PostgreSQL + Ollama, Alembic checks, `.gitignore` checks, secret scan, and dev DB verification.
+
+## 4. Tasks Completed
+- [x] `Document` (`documents`) and `DocumentChunk` (`document_chunks` with `Vector(768)` and `uq_document_chunks_doc_chunk_idx`) SQLAlchemy ORM models implemented and exported.
+- [x] Additive Alembic migration `0003_knowledge_base_documents` applied cleanly and verified with `alembic check` (`No new upgrade operations detected.`).
+- [x] Strict upload validator implemented covering safe filenames (anti-traversal, NUL, length/dot checks), allowlisted MIMEs, bounded streaming reads (`MAX_UPLOAD_SIZE_MB`), magic/structural parsing (`pypdf`, `python-docx`, UTF-8, CSV rows), and SHA-256 checksum computation.
+- [x] `LocalDocumentStorage` implemented using opaque UUID `storage_key`, strict `resolve_safe_path`, exclusive `"xb"` file creation, and orphan cleanup on DB/transaction failure.
+- [x] `POST /api/v1/knowledge-base/documents` (`201`, status `UPLOADED`, `chunk_count=0`), `GET /api/v1/knowledge-base/documents` (`200`), and `GET /api/v1/knowledge-base/documents/{document_id}` (`200`) registered and protected by RBAC, machine scope, and `ADR-008`.
+- [x] Comprehensive unit/ASGI tests (`test_knowledge_base_upload.py`) and isolated PostgreSQL + pgvector E2E tests (`test_knowledge_base_postgres_integration.py`) created and passing cleanly (`101 passed, 0 failed, 0 skipped`).
+
+## 5. Tasks Incomplete
+- [ ] None within Phase 3 Day 1 (`P3-D1`) scope. (Full text extraction, chunking, embedding generation, vector search, and agentic citations belong to Days 16–18.)
+
+## 6. Detailed Implementation Summary
+- **Data Models (`backend/app/models/knowledge_base.py`, `enums.py`):** Defined `Document` (`id`, `original_filename`, unique `storage_key`, `file_format`, `mime_type`, `file_size_bytes`, unique 64-char `sha256_checksum`, `asset_id` FK -> `assets.id` `CASCADE`, `machine_id`, `machine_type`, `department`, `version`, `access_level`, `uploaded_by_user_id` FK -> `users.id` `SET NULL`, `status` defaulting to `UPLOADED`, `chunk_count` defaulting to `0`, `error_message`, `created_at`, `updated_at`) and `DocumentChunk` (`id`, `document_id` FK -> `documents.id` `CASCADE`, `chunk_index`, `chunk_text`, `page_number`, `embedding` `Vector(768)`, `machine_id`, `machine_type`, `department`, `version`, `access_level`, `metadata_json`, `created_at`, `uq_document_chunks_doc_chunk_idx`).
+- **Validation & Storage (`backend/app/knowledge_base/validation.py`, `storage.py`, `service.py`):** Enforced extension + MIME + bounded size + structural file verification before duplicate SHA-256 lookup (`409 Conflict`). Local file persistence writes atomically to `DOCUMENT_STORAGE_PATH` under `<uuid>.<ext>` via `"xb"` mode without exposing host filesystem paths in API or audit metadata. If DB persistence raises `IntegrityError` (`409`) or any persistence error (`500`), `storage.delete_file(storage_key)` deletes the newly written file so zero orphan files remain; storage `DocumentStorageError` rolls back DB and returns safe `500` without host path disclosure.
+- **API Endpoints (`backend/app/api/routes/knowledge_base.py`):** `POST /api/v1/knowledge-base/documents` requires `Capability.MANAGE_KNOWLEDGE_BASE` (`ENGINEER`/`ADMIN`; `VIEWER` denied `403`), rejects server-controlled or unexpected/duplicate form fields (`uploaded_by_user_id`, `status`, `sha256_checksum`, `storage_key`, `asset_id`, `chunk_count`, `role`, etc.) with `422` + `KB_DOCUMENT_UPLOAD_REJECTED` audit log, and verifies machine scope + `can_access_document_metadata` (`ADR-008`) before cataloging. `GET` endpoints require `Capability.SEARCH_KNOWLEDGE_BASE` and filter results strictly per user role, classification, department, and machine scope.
+
+## 7. Files Created
+- `backend/app/models/knowledge_base.py`
+- `backend/alembic/versions/0003_knowledge_base_documents.py`
+- `backend/app/schemas/knowledge_base.py`
+- `backend/app/knowledge_base/__init__.py`
+- `backend/app/knowledge_base/validation.py`
+- `backend/app/knowledge_base/storage.py`
+- `backend/app/knowledge_base/service.py`
+- `backend/app/api/routes/knowledge_base.py`
+- `backend/tests/test_knowledge_base_upload.py`
+- `backend/tests/test_knowledge_base_postgres_integration.py`
+- `docs/progress/DAY-15-REPORT.md`
+
+## 8. Files Modified
+- `.gitignore`
+- `backend/app/main.py`
+- `backend/app/models/__init__.py`
+- `backend/app/models/enums.py`
+- `backend/tests/test_migrations_and_seed.py`
+- `backend/tests/test_models.py`
+- `PROJECT_STATE.md`
+- `WORK_LOG.md`
+- `NEXT_ACTIONS.md`
+
+## 9. Files Deleted
+- None
+
+## 10. Architecture Decisions
+- Applied `ADR-008` (multi-dimensional document authorization matrix across role, `DocumentClassification`, `department`, and machine scope via `can_access_document_metadata`).
+- Applied `ADR-009` (`Vector(768)` embedding column matching empirical `nomic-embed-text:latest` dimension).
+- Kept existing additive Alembic migration discipline (`0003_knowledge_base_documents` revising `0002_diagnostic_sessions`) and `ADR-005` / Phase 2 tool boundaries (`search_knowledge_base` untouched as `NOT_IMPLEMENTED`).
+
+## 11. Dependencies Added or Removed
+- Added: None (all required packages including `pypdf==5.9.0`, `python-docx==1.2.0`, `pgvector==0.5.1`, and `python-multipart==0.0.34` were already present and locked in `backend/requirements.lock.txt`)
+- Removed: None
+
+## 12. Commands Executed
+- `.\.venv\Scripts\ruff.exe check app tests alembic` — `All checks passed!`
+- `.\.venv\Scripts\ruff.exe format --check app tests alembic` — `99 files already formatted`
+- `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) — `86 passed, 15 deselected in 11.69s`
+- `.\.venv\Scripts\pytest.exe -v` (host full unfiltered suite) — `101 passed in 81.11s (0:01:21)`
+- `.\.venv\Scripts\alembic.exe current` — `0003_knowledge_base_documents (head)`
+- `.\.venv\Scripts\alembic.exe check` — `No new upgrade operations detected.`
+- `docker exec sovereign_workbench_postgres psql -U workbench_app -d sovereign_workbench ...` — verified `assets_count=5`, `docs_count=0`, `users_count=0`, `audits_count=0`
+- `git check-ignore -v .env backend\.venv storage\documents\test.pdf` — verified all three ignored cleanly
+- Secret scan (`Select-String` across `backend\app`, `backend\alembic`, `backend\tests`) — `0` hardcoded secret matches
+
+## 13. Tests Performed
+- Unit, validation, RBAC, storage atomicity, and socket-free ASGI multipart API tests (`tests/test_knowledge_base_upload.py` — 6 test functions covering PDF, DOCX, TXT, MD, CSV uploads, traversal/hidden/long filenames, MIME/extension rejections, corrupted PDF/DOCX/CSV/non-UTF8 bytes, size caps, forged client fields, duplicate checksums, storage failure & DB commit failure orphan cleanup, `VIEWER`/`ENGINEER`/`ADMIN` permissions, and `GET` ADR-008 filtering).
+- Isolated PostgreSQL + `pgvector` integration test (`tests/test_knowledge_base_postgres_integration.py` — full `0003` upgrade/downgrade/re-upgrade on disposable `sovereign_workbench_day15_kb_test`, direct `pg_extension`/`vector(768)` inspection, live API multipart upload/list/detail/duplicate `409`/denial `403`, `DocumentChunk` `Vector(768)` persistence & unique chunk constraint & cascade deletion, and `AuditLog` persistence).
+- Schema/migration parity tests (`test_models.py` 13-table check & `test_migrations_and_seed.py` `0003` check) and full Phase 1–2 regression suite across live PostgreSQL and local Ollama.
+
+## 14. Test Results (Actual Pass/Fail)
+- Full unfiltered `.\.venv\Scripts\pytest.exe -v`: **101 passed, 0 failed, 0 skipped** in `81.11s`.
+- Sandboxed `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v`: **86 passed, 0 failed, 15 deselected** in `11.69s`.
+- Ruff check & format check: **0 errors**, **99 files already formatted**.
+
+## 15. Security Verification
+- Confirmed `VIEWER` cannot call `POST /api/v1/knowledge-base/documents` (`403` + `RBAC_AUTHORIZATION_DENIED`).
+- Confirmed `ENGINEER` is blocked from unassigned machines (`403` + `MACHINE_ACCESS_DENIED`), `RESTRICTED` documents (`403` + `KB_DOCUMENT_UPLOAD_DENIED`), and cross-department `INTERNAL`/`CONFIDENTIAL` uploads (`403` + `KB_DOCUMENT_UPLOAD_DENIED`).
+- Confirmed client-supplied server/privilege fields (`uploaded_by_user_id`, `status`, `sha256_checksum`, `storage_key`, `asset_id`, `role`, etc.) are rejected with `422` + `KB_DOCUMENT_UPLOAD_REJECTED`.
+- Confirmed API responses and `AuditLog` metadata never expose absolute host storage paths (`DOCUMENT_STORAGE_PATH`), database credentials, or internal exceptions.
+- Verified `.gitignore` excludes `.env`, `backend/.venv`, and `storage/`.
+
+## 16. Bugs Discovered
+- Initial `test_knowledge_base_upload.py` ASGI helper `_drive_coro` hit `NoEventLoopError` when Starlette `MultiPartParser` / `UploadFile` invoked `anyio.to_thread.run_sync`, and `_KBFakeSession` needed transaction flush buffering plus `WHERE` clause specificity to accurately simulate rollback and list queries.
+- Initial `test_knowledge_base_postgres_integration.py` passed invalid `DocumentChunk` keyword arguments (`asset_id`/`content`/`token_count` instead of `chunk_text`/`page_number`/`machine_type`/`department`/`version`/`access_level`) and triggered SQLAlchemy `InvalidRequestError` by opening a second `with db.begin():` after `db.scalars(...)` autobegin.
+
+## 17. Bugs Fixed
+- Updated `_asgi_bytes_request` / `_KBFakeSession` in `tests/test_knowledge_base_upload.py` to use `async def` dependency overrides, inline `anyio.to_thread.run_sync` cleanup, transaction flush/rollback separation, and `WHERE`-scoped query matching.
+- Updated `DocumentChunk` fields and explicit `db.commit()` delete handling in `tests/test_knowledge_base_postgres_integration.py`; verified full 101-test unfiltered pass afterward.
+
+## 18. Known Limitations
+- Uploaded documents remain in `DocumentStatus.UPLOADED` with `chunk_count = 0`; text extraction, chunking, embedding generation, and vector indexing are intentionally scheduled for Day 16+.
+- `search_knowledge_base` agent tool remains an explicit `NOT_IMPLEMENTED` placeholder until Day 17–18 RAG retrieval integration.
+- Uploaded document binaries are stored locally under configured `DOCUMENT_STORAGE_PATH`; `.gitignore` excludes `storage/`, and deleting uploaded files via API is not yet exposed.
+
+## 19. Outstanding Blockers
+- None.
+
+## 20. Git Commit Hash
+- `<PENDING_IMPL_COMMIT_SHA>` — `feat(kb): add knowledge base document models, 0003 migration, and secure upload APIs` (recorded in archival state-sync commit after commit creation)
+
+## 21. Git Push Verification
+- Pending commit & push to `origin/main` (updated and verified in archival state-sync commit)
+
+## 22. Final Repository State
+- Branch: `main`
+- Working tree: clean (verified in archival state-sync commit)
+
+## 23. Remaining Tasks
+- `P3-D2` (Day 16): Document text extraction (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`), deterministic chunking, `nomic-embed-text:latest` vector generation via `ModelRouter`, and indexing status lifecycle (`UPLOADED` -> `INDEXING` -> `INDEXED` / `FAILED`).
+- `P3-D3`–`P3-D7` (Days 17–21): Permission-aware pgvector search, citation extraction, `search_knowledge_base` tool integration, and 15-module React/Vite/Tailwind SCADA UI.
+
+## 24. Exact Next-Day Starting Point
+- Begin **Phase 3 — Day 2 (Overall Day 16 of 30)**: Inspect `backend/app/knowledge_base/`, `backend/app/models/knowledge_base.py`, `backend/app/ai/router.py`, and `docs/DEVELOPMENT_ROADMAP.md` (`P3-D2`) to implement local document text extraction, chunking, and `nomic-embed-text` pgvector indexing.

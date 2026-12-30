@@ -214,6 +214,9 @@ tempCodeRunnerFile.py
 # PyPI configuration file
 .pypirc
 
+# Document storage runtime artifacts
+storage/
+
 # Marimo
 marimo/_static/
 marimo/_lsp/

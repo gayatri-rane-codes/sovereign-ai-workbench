@@ -420,3 +420,22 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Discovered two integration issues during Day 14 testing: (1) `summarize_tool_result` & `_collect_factual_metadata` checked legacy dict keys (`current_fault_scenario`, `count`, `overall_status`) instead of `tools.py` keys (`fault_scenario`, `total`, `health_state`), fixed in `planner.py`; (2) `model_copy(update={"DATABASE_URL": str})` in the new E2E test required `SecretStr(test_db_url)` for real `lifespan_context` startup, and audit assertion checked `AUTH_LOGIN` (actual action name). All 94 tests then passed with zero skips.
 - **Decisions:** Documented `Phase 2 COMPLETED AND VERIFIED` in `DAY-14-REPORT.md` with transparent deferrals (`search_knowledge_base` Phase 3 RAG, multimodal/OCR interfaces, Phase 4 air-gap egress verification) and stopped cleanly before Phase 3.
 - **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await project-owner & ChatGPT authorization to begin Phase 3 Day 1 (Day 15).
+
+---
+
+## 2026-12-30 — Session 18: Phase 3 — Day 1 / Overall Day 15 (Knowledge Base Architecture & Secure Document Upload APIs)
+
+### Entry 1 — KB ORM Models (`Vector(768)`), Migration `0003`, Validation, Local Storage & RBAC Upload APIs
+- **Task Attempted:** Implement Phase 3 Day 1 (`P3-D1`): `Document` & `DocumentChunk` (`Vector(768)` per `ADR-009`), additive Alembic migration `0003_knowledge_base_documents`, strict file validation (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`), SHA-256 deduplication (`409`), safe local binary storage with orphan cleanup, RBAC/`ADR-008` `/api/v1/knowledge-base/documents` endpoints, and comprehensive unit + isolated PostgreSQL integration tests.
+- **Changes Made:** Updated `.gitignore` (`storage/`), `backend/app/models/{enums,__init__}.py`, `backend/app/main.py`, `backend/tests/{test_migrations_and_seed,test_models}.py`; created `backend/app/models/knowledge_base.py`, `backend/alembic/versions/0003_knowledge_base_documents.py`, `backend/app/schemas/knowledge_base.py`, `backend/app/knowledge_base/{__init__,validation,storage,service}.py`, `backend/app/api/routes/knowledge_base.py`, `backend/tests/{test_knowledge_base_upload,test_knowledge_base_postgres_integration}.py`, and `docs/progress/DAY-15-REPORT.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `99 files already formatted`.
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) -> **86 passed, 15 deselected in 11.69s**.
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 12 PostgreSQL integration tests, and 6 live Ollama checks) -> **101 passed, 0 failed, 0 skipped in 81.11s**.
+  - `.\.venv\Scripts\alembic.exe current` (`0003_knowledge_base_documents (head)`) & `alembic check` (`No new upgrade operations detected.`).
+  - `psql` on `sovereign_workbench` -> exact 5 simulated assets intact, `documents=0`, `users=0`, `audit_logs=0`.
+  - `git check-ignore -v .env backend\.venv storage\documents\test.pdf` -> all ignored; secret scan `0` matches.
+- **Results:** All Phase 3 Day 1 (`P3-D1` / Day 15) requirements completed and verified against live PostgreSQL 16 + `pgvector(768)` and local Ollama without entering Day 16 extraction/chunking/embedding scope.
+- **Errors:** Fixed three test-harness bugs during development: (1) `NoEventLoopError` in `_asgi_bytes_request` under `_drive_coro` when Starlette `MultiPartParser` invoked `anyio.to_thread.run_sync`, (2) `_KBFakeSession` transaction flush buffering & `WHERE`-clause column matching, and (3) `DocumentChunk` column names (`chunk_text`/`page_number`) and SQLAlchemy autobegin transaction handling in `test_knowledge_base_postgres_integration.py`.
+- **Decisions:** Enforced server-controlled opaque UUID `storage_key`s (`resolve_safe_path`, `"xb"` exclusive writes, guaranteed orphan deletion on DB rollback), rejected forged client fields with `422` + `KB_DOCUMENT_UPLOAD_REJECTED`, enforced `ADR-008` via `can_access_document_metadata`, left uploaded documents honestly at `DocumentStatus.UPLOADED` (`chunk_count=0`), and kept `search_knowledge_base` as `NOT_IMPLEMENTED`.
+- **Remaining Work:** Commit & push to `origin/main`, verify remote SHA, and await Day 16 (`P3-D2`) authorization.
