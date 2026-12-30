@@ -725,6 +725,29 @@ def test_validation_rejects_malicious_malformed_oversized_and_forged_uploads(
         ),
         # Invalid metadata & forged fields
         (
+            "missing_department",
+            {
+                "machine_id": "CNC-001",
+                "machine_type": "CNC",
+                "version": "1.0",
+                "access_level": "PUBLIC",
+            },
+            ("ok.txt", b"Valid text\n", "text/plain"),
+            422,
+        ),
+        (
+            "blank_version",
+            {
+                "machine_id": "CNC-001",
+                "machine_type": "CNC",
+                "department": "Operations",
+                "version": "   ",
+                "access_level": "PUBLIC",
+            },
+            ("ok.txt", b"Valid text\n", "text/plain"),
+            422,
+        ),
+        (
             "invalid_access_level",
             {
                 "machine_id": "CNC-001",
@@ -758,6 +781,22 @@ def test_validation_rejects_malicious_malformed_oversized_and_forged_uploads(
                 "version": "1.0",
                 "access_level": "PUBLIC",
                 "uploaded_by_user_id": str(uuid.uuid4()),
+            },
+            ("ok.txt", b"Valid text\n", "text/plain"),
+            422,
+        ),
+        (
+            "forged_checksum_key_asset_role",
+            {
+                "machine_id": "CNC-001",
+                "machine_type": "CNC",
+                "department": "Operations",
+                "version": "1.0",
+                "access_level": "PUBLIC",
+                "sha256_checksum": "0" * 64,
+                "storage_key": "fake.txt",
+                "asset_id": str(uuid.uuid4()),
+                "role": "ADMIN",
             },
             ("ok.txt", b"Valid text\n", "text/plain"),
             422,
@@ -1274,7 +1313,15 @@ def test_delete_and_reindex_enforce_rbac_isolation_audit_and_cleanup(tmp_path: P
     )
     assert after_get == 404
 
-    # 9. ADMIN deletes RESTRICTED document across departments cleanly -> 200
+    # 9. ADMIN triggers re-index gate (501) then deletes RESTRICTED doc cleanly -> 200
+    admin_re, _ = _asgi_bytes_request(
+        app,
+        "POST",
+        f"/api/v1/knowledge-base/documents/{rest_doc_id}/reindex",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert admin_re == 501
+
     admin_del, _ = _asgi_bytes_request(
         app,
         "DELETE",

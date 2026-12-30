@@ -467,3 +467,18 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Fixed 2 `E501` Ruff docstring/comment line lengths cleanly prior to the final passing runs.
 - **Decisions:** Deleted local binaries only after `db.commit()` succeeds in `delete_knowledge_document` so DB rollback preserves the file; kept Day 16–17 extraction/chunking/embeddings deferred rather than faking re-indexing.
 - **Remaining Work:** Archival state-sync commit (`eb3cea4d612b443533e5b6f7cbf86e6b1cf82420` referenced), push to `origin/main`, verify remote SHA, and await Phase 3 Day 2 (`P3-D2`) authorization.
+
+### Entry 4 — Final Day 15 Test Assertions & Unified Report Polish
+- **Task Attempted:** Verify every Section 10 test condition and Section 11 report item cleanly before final Day 15 sign-off.
+- **Changes Made:** Added explicit missing-metadata (`missing_department`), whitespace version (`blank_version`), forged `sha256_checksum`/`storage_key`/`asset_id`/`role` upload test cases, and `ADMIN` `501` re-index gate test assertion in `backend/tests/test_knowledge_base_upload.py`; unified `docs/progress/DAY-15-REPORT.md`; updated `PROJECT_STATE.md` and `WORK_LOG.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `99 files already formatted`.
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) -> **89 passed, 15 deselected in 7.20s**.
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite) -> **104 passed, 0 failed, 0 skipped in 59.36s**.
+  - `.\.venv\Scripts\alembic.exe current` (`0003_knowledge_base_documents (head)`) & `alembic check` (`No new upgrade operations detected.`).
+  - `psql` (`sovereign_workbench`): `version_num=0003_knowledge_base_documents`, `assets_count=5`, `docs_count=0`, `chunks_count=0`, `audits_count=0`.
+  - Secret scan `0` matches; `.env`, `backend\.venv`, `storage/` ignored cleanly.
+- **Results:** Every `P3-D1` criterion verified complete and ready for Day 16 (`P3-D2`) authorization.
+- **Errors:** None.
+- **Decisions:** None beyond preserving existing Day 15 scope boundaries.
+- **Remaining Work:** Commit final polish, push to `origin/main`, verify remote SHA, and stop for Day 16 authorization.
