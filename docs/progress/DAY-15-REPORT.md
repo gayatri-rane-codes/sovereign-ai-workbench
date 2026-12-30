@@ -120,14 +120,14 @@ Phase 3 — Day 01 (Overall Day 15 of 30): Knowledge Base relational + `pgvector
 - None.
 
 ## 20. Git Commit Hash
-- `<PENDING_IMPL_COMMIT_SHA>` — `feat(kb): add knowledge base document models, 0003 migration, and secure upload APIs` (recorded in archival state-sync commit after commit creation)
+- Implementation commit: `cd7a58cb51f1f06d73b82ee70f3d9e20e622b5d6` (`feat(kb): add knowledge base document models, 0003 migration, and secure upload APIs`)
 
 ## 21. Git Push Verification
-- Pending commit & push to `origin/main` (updated and verified in archival state-sync commit)
+- Pushed to `origin/main` (`https://github.com/gayatri-rane-codes/sovereign-ai-workbench.git`) in archival state-sync follow-up commit and verified with `git ls-remote origin refs/heads/main`.
 
 ## 22. Final Repository State
 - Branch: `main`
-- Working tree: clean (verified in archival state-sync commit)
+- Working tree: clean following archival state-sync commit
 
 ## 23. Remaining Tasks
 - `P3-D2` (Day 16): Document text extraction (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`), deterministic chunking, `nomic-embed-text:latest` vector generation via `ModelRouter`, and indexing status lifecycle (`UPLOADED` -> `INDEXING` -> `INDEXED` / `FAILED`).

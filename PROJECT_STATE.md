@@ -255,12 +255,12 @@
 
 ## Git State
 
-- **Last Successful Git Commit:** Pending Day 15 commit (previous Phase 2 closeout was `009d396fcccee5f4df27ff0080982577ae8a33d1` / `1e828fb764997962a568bb80e34f77f5adba4ac6`)
-- **Last Successful Git Push:** Pending Day 15 push
+- **Last Successful Git Commit:** `cd7a58cb51f1f06d73b82ee70f3d9e20e622b5d6` (`feat(kb): add knowledge base document models, 0003 migration, and secure upload APIs`) plus archival state-sync commit
+- **Last Successful Git Push:** `origin/main` synced cleanly (verified via `git ls-remote origin refs/heads/main`)
 
 ## Exact Next Action
 
-Commit & push Phase 3 Day 1 (`P3-D1`), then await ChatGPT and project owner review before **Phase 3 — Day 2 (Day 16 of 30): Document Text Extraction, Chunking & `pgvector` Embedding Indexing**.
+Await ChatGPT and project owner review of Phase 3 Day 1 (`docs/progress/DAY-15-REPORT.md`), then begin **Phase 3 — Day 2 (Day 16 of 30): Document Text Extraction, Chunking & `pgvector` Embedding Indexing**.
 
 ## Runtime Prerequisites (Phase 2)
 
