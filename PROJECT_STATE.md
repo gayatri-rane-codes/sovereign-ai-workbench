@@ -255,7 +255,7 @@
 
 ## Git State
 
-- **Last Successful Git Commit:** Completed Day 15 (`P3-D1`) gap closure following `467b3cc311aab89c7231d2ef763e0aa17e9b20f7` (`origin/main` synced cleanly)
+- **Last Successful Git Commit:** `eb3cea4d612b443533e5b6f7cbf86e6b1cf82420` (`feat(kb): add role-restricted document delete and re-index gate for Day 15`) plus archival state-sync commit
 - **Last Successful Git Push:** `origin/main` synced cleanly (verified via `git ls-remote origin refs/heads/main`)
 
 ## Exact Next Action

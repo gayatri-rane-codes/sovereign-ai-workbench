@@ -466,4 +466,4 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Results:** Phase 3 Day 1 (`P3-D1`) verified **COMPLETE**: genuine `DELETE` endpoint cascades chunks + unlinks local binary + audits; `POST /reindex` enforces `Capability.MANAGE_KNOWLEDGE_BASE` + `ADR-008` + forged-body `422` + audit logging before returning honest `501` until Days 16–17 extraction/indexing is built.
 - **Errors:** Fixed 2 `E501` Ruff docstring/comment line lengths cleanly prior to the final passing runs.
 - **Decisions:** Deleted local binaries only after `db.commit()` succeeds in `delete_knowledge_document` so DB rollback preserves the file; kept Day 16–17 extraction/chunking/embeddings deferred rather than faking re-indexing.
-- **Remaining Work:** Commit & push final Day 15 completion commit to `origin/main`, verify remote SHA, and await Phase 3 Day 2 (`P3-D2`) authorization.
+- **Remaining Work:** Archival state-sync commit (`eb3cea4d612b443533e5b6f7cbf86e6b1cf82420` referenced), push to `origin/main`, verify remote SHA, and await Phase 3 Day 2 (`P3-D2`) authorization.

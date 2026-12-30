@@ -202,3 +202,4 @@ Phase 3 — Day 01 (Overall Day 15 of 30): Knowledge Base relational + `pgvector
 - `.\.venv\Scripts\alembic.exe current` & `alembic check`: `0003_knowledge_base_documents (head)`, `No new upgrade operations detected.`
 - `psql` (`sovereign_workbench`): `version_num=0003_knowledge_base_documents`, `assets_count=5`, `docs_count=0`, `audits_count=0`
 - Secret scan & `.gitignore` check: **0** secret matches; `.env`, `backend\.venv`, `storage/` ignored.
+- **Day 15 Gap-Closure Implementation Commit:** `eb3cea4d612b443533e5b6f7cbf86e6b1cf82420` (`feat(kb): add role-restricted document delete and re-index gate for Day 15`)
