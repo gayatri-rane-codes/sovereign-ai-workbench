@@ -3,7 +3,7 @@
 - **Current Phase:** Phase 3 — RAG & Application Integration (`IN PROGRESS`, Day 15 complete)
 - **Current Day:** Day 15 of 30 (`COMPLETED AND VERIFIED` — `P3-D1`)
 - **Current Task:** Phase 3 Day 1 Knowledge Base ORM models (`Document`, `DocumentChunk`), Alembic migration `0003_knowledge_base_documents`, strict upload validation, atomic local storage, and RBAC/ADR-008 upload & metadata APIs
-- **Current Implementation Status:** Phase 1 (Days 01–07) and Phase 2 (Days 08–14) are COMPLETED AND VERIFIED; Phase 3 Day 1 (Day 15 / `P3-D1`) is COMPLETED AND VERIFIED against PostgreSQL 16 + `pgvector(768)` and local Ollama (`103 passed, 0 failed, 0 skipped`, `ruff` clean, `alembic check` clean at `0003_knowledge_base_documents`). Ready for project-owner and ChatGPT review before Phase 3 Day 2 (Day 16) authorization.
+- **Current Implementation Status:** Phase 1 (Days 01–07) and Phase 2 (Days 08–14) are COMPLETED AND VERIFIED; Phase 3 Day 1 (Day 15 / `P3-D1`) is COMPLETED AND VERIFIED against PostgreSQL 16 + `pgvector(768)` and local Ollama (`104 passed, 0 failed, 0 skipped`, `ruff` clean, `alembic check` clean at `0003_knowledge_base_documents`), including upload/list/detail/delete endpoints and the role/ADR-008-restricted `re-index` gate (`501`). Ready for Phase 3 Day 2 (Day 16) authorization.
 
 ## Subtasks Status
 
@@ -239,14 +239,14 @@
 ## Verification & Test Status
 
 - **Tests Executed:**
-  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandboxed unit & ASGI tests): **88 passed, 15 deselected in 13.39s**
-  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 12 PostgreSQL integration tests, and 6 live local Ollama checks including real-lifespan E2E): **103 passed, 0 failed, 0 skipped in 90.80s**
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandboxed unit & ASGI tests): **89 passed, 15 deselected in 6.15s**
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 12 PostgreSQL integration tests, and 6 live local Ollama checks including real-lifespan E2E): **104 passed, 0 failed, 0 skipped in 54.45s**
   - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic`: **All checks passed!** (`0` errors, `99 files already formatted`)
   - `.\.venv\Scripts\alembic.exe current` & `alembic check`: **PASS** (`0003_knowledge_base_documents (head)`, `No new upgrade operations detected.`)
   - `sovereign_workbench` integrity check: `assets=5`, `documents=0`, `users=0`, `audit_logs=0`
   - Secret scan (`Select-String`) & `.gitignore` check: **PASS** (`0` secrets; `.env`, `backend/.venv`, and `storage/` ignored)
 - **Known Limitations / Warnings:**
-  - Uploaded documents remain `UPLOADED` (`chunk_count=0`) until Day 16–17 RAG extraction, chunking, embedding, and indexing are implemented.
+  - Uploaded documents remain `UPLOADED` (`chunk_count=0`) and `POST /api/v1/knowledge-base/documents/{document_id}/reindex` enforces Day 15 RBAC/`ADR-008` checks before returning `501 Not Implemented` until Day 16–17 RAG extraction, chunking, embedding, and indexing are implemented.
   - `search_knowledge_base` returns an explicit `NOT_IMPLEMENTED` placeholder until RAG indexing and retrieval are built in Days 16–18 (future RAG chunks must also pass through `sanitize_untrusted_text` / untrusted wrappers).
   - `MultimodalVisionProvider` and `OCRProvider` remain unimplemented (`is_implemented = False`) per `ADR-002`.
   - `/system/sovereignty` reports `air_gapped_verified = False` until physical/firewall zero-egress verification is executed in Phase 4 (Day 26).
@@ -255,7 +255,7 @@
 
 ## Git State
 
-- **Last Successful Git Commit:** Re-verified & hardened following `cd7a58cb51f1f06d73b82ee70f3d9e20e622b5d6` and `01d019aebf58c5878e7bbd74859e51b9a9e5220a` (`origin/main` synced cleanly)
+- **Last Successful Git Commit:** Completed Day 15 (`P3-D1`) gap closure following `467b3cc311aab89c7231d2ef763e0aa17e9b20f7` (`origin/main` synced cleanly)
 - **Last Successful Git Push:** `origin/main` synced cleanly (verified via `git ls-remote origin refs/heads/main`)
 
 ## Exact Next Action

@@ -304,16 +304,59 @@ async def test_kb_migration_pgvector_upload_api_and_audit_postgres(tmp_path: Pat
                 assert "RBAC_AUTHORIZATION_DENIED" in actions
                 assert "KB_DOCUMENT_ACCESS_DENIED" in actions
 
-                # Delete parent document and verify cascading chunk deletion
-                doc_row = db.scalar(select(Document).where(Document.id == doc_id))
-                assert doc_row is not None
-                db.delete(doc_row)
-                db.commit()
+            # 6. Role-restricted re-index & DELETE (cascades chunks, unlinks file, audits)
+            v_reindex_code, _ = await _asgi_bytes_request_async(
+                application,
+                "POST",
+                f"/api/v1/knowledge-base/documents/{doc_id}/reindex",
+                headers={"Authorization": f"Bearer {viewer_token}"},
+            )
+            assert v_reindex_code == 403
 
+            e_reindex_code, _ = await _asgi_bytes_request_async(
+                application,
+                "POST",
+                f"/api/v1/knowledge-base/documents/{doc_id}/reindex",
+                headers={"Authorization": f"Bearer {eng_token}"},
+            )
+            assert e_reindex_code == 501
+
+            v_del_code, _ = await _asgi_bytes_request_async(
+                application,
+                "DELETE",
+                f"/api/v1/knowledge-base/documents/{doc_id}",
+                headers={"Authorization": f"Bearer {viewer_token}"},
+            )
+            assert v_del_code == 403
+
+            e_del_code, e_del_payload = await _asgi_bytes_request_async(
+                application,
+                "DELETE",
+                f"/api/v1/knowledge-base/documents/{doc_id}",
+                headers={"Authorization": f"Bearer {eng_token}"},
+            )
+            assert e_del_code == 200
+            assert e_del_payload["status"] == "DELETED"
+            assert not (storage_dir / created["storage_key"]).exists()
+
+            repeat_del_code, _ = await _asgi_bytes_request_async(
+                application,
+                "DELETE",
+                f"/api/v1/knowledge-base/documents/{doc_id}",
+                headers={"Authorization": f"Bearer {eng_token}"},
+            )
+            assert repeat_del_code == 404
+
+            with session_factory() as db:
+                remaining_doc = db.scalar(select(Document).where(Document.id == doc_id))
+                assert remaining_doc is None
                 remaining_chunks = list(
                     db.scalars(select(DocumentChunk).where(DocumentChunk.document_id == doc_id))
                 )
                 assert remaining_chunks == []
+                final_actions = {a.action for a in db.scalars(select(AuditLog))}
+                assert "KB_DOCUMENT_REINDEX_NOT_IMPLEMENTED" in final_actions
+                assert "KB_DOCUMENT_DELETED" in final_actions
         finally:
             engine.dispose()
     finally:

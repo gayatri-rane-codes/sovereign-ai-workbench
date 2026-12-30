@@ -453,3 +453,17 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Fixed initial test expectation matching `StarletteHTTPException` (`"Missing boundary in multipart."`) vs `fastapi.HTTPException` and Ruff `E501` wrap in `test_models.py` before final 103-test pass.
 - **Decisions:** Track `created = True` inside `LocalDocumentStorage.save_bytes` `"xb"` block so pre-existing files on `FileExistsError` are never unlinked, while mid-write `OSError`s always remove partial files.
 - **Remaining Work:** Commit hardening changes cleanly, push to `origin/main`, verify remote SHA, and await Phase 3 Day 2 (`P3-D2`) authorization.
+
+### Entry 3 — Phase 3 Day 1 Gap Closure (Role-Restricted `DELETE` & `Re-Index` Gate)
+- **Task Attempted:** Close the remaining `docs/DEVELOPMENT_ROADMAP.md` Day 15 gap (*"Enforce role restrictions on upload, re-index, and delete"*) without prematurely implementing Day 16–17 text extraction, chunking, embeddings, or RAG retrieval.
+- **Changes Made:** Updated `backend/app/schemas/knowledge_base.py` (`DocumentDeleteResponse`), `backend/app/knowledge_base/{__init__,service}.py` (`delete_knowledge_document`, `authorize_reindex_knowledge_document`), `backend/app/api/routes/knowledge_base.py` (`DELETE /api/v1/knowledge-base/documents/{document_id}` & role-gated `POST /api/v1/knowledge-base/documents/{document_id}/reindex` returning `501 Not Implemented`), `backend/tests/{test_knowledge_base_upload,test_knowledge_base_postgres_integration}.py`, `docs/progress/DAY-15-REPORT.md`, `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `99 files already formatted`.
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) -> **89 passed, 15 deselected in 6.15s**.
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite) -> **104 passed, 0 failed, 0 skipped in 54.45s**.
+  - `.\.venv\Scripts\alembic.exe current` (`0003_knowledge_base_documents (head)`) & `alembic check` (`No new upgrade operations detected.`).
+  - `psql` on `sovereign_workbench` -> `assets_count=5`, `docs_count=0`, `audit_logs=0`.
+- **Results:** Phase 3 Day 1 (`P3-D1`) verified **COMPLETE**: genuine `DELETE` endpoint cascades chunks + unlinks local binary + audits; `POST /reindex` enforces `Capability.MANAGE_KNOWLEDGE_BASE` + `ADR-008` + forged-body `422` + audit logging before returning honest `501` until Days 16–17 extraction/indexing is built.
+- **Errors:** Fixed 2 `E501` Ruff docstring/comment line lengths cleanly prior to the final passing runs.
+- **Decisions:** Deleted local binaries only after `db.commit()` succeeds in `delete_knowledge_document` so DB rollback preserves the file; kept Day 16–17 extraction/chunking/embeddings deferred rather than faking re-indexing.
+- **Remaining Work:** Commit & push final Day 15 completion commit to `origin/main`, verify remote SHA, and await Phase 3 Day 2 (`P3-D2`) authorization.

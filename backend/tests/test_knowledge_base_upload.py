@@ -170,6 +170,7 @@ class _KBFakeSession:
         self.store = store
         self._pending: list[Any] = []
         self._flushed: list[Any] = []
+        self._pending_deletes: list[Any] = []
 
     def add(self, obj: Any) -> None:
         now = datetime.now(tz=UTC)
@@ -180,6 +181,9 @@ class _KBFakeSession:
         if hasattr(obj, "updated_at") and getattr(obj, "updated_at", None) is None:
             obj.updated_at = now
         self._pending.append(obj)
+
+    def delete(self, obj: Any) -> None:
+        self._pending_deletes.append(obj)
 
     def refresh(self, _obj: Any) -> None:
         pass
@@ -197,6 +201,10 @@ class _KBFakeSession:
 
     def commit(self) -> None:
         self.flush()
+        for obj in self._pending_deletes:
+            if isinstance(obj, Document) and obj in self.store.documents:
+                self.store.documents.remove(obj)
+        self._pending_deletes.clear()
         for obj in self._flushed:
             if isinstance(obj, User):
                 self.store.users[obj.id] = obj
@@ -219,6 +227,7 @@ class _KBFakeSession:
     def rollback(self) -> None:
         self._pending.clear()
         self._flushed.clear()
+        self._pending_deletes.clear()
 
     def close(self) -> None:
         pass
@@ -1062,3 +1071,215 @@ def test_malformed_multipart_payload_returns_400_and_audits(tmp_path: Path) -> N
     assert isinstance(payload.get("detail"), str)
     assert "boundary" in payload["detail"].lower() or "multipart" in payload["detail"].lower()
     assert any(a.action == "KB_DOCUMENT_UPLOAD_REJECTED" for a in store.audit_logs)
+
+
+def test_delete_and_reindex_enforce_rbac_isolation_audit_and_cleanup(tmp_path: Path) -> None:
+    """DELETE & POST /reindex enforce role, machine, dept, ADR-008, forged-body, and cleanup."""
+    store = _KBTestStore()
+    storage_dir = tmp_path / "kb_docs"
+    app = _build_kb_test_app(store, storage_dir)
+
+    _, admin_token = _seed_actor(store, role=UserRole.ADMIN, department="Operations")
+    _, viewer_token = _seed_actor(
+        store, role=UserRole.VIEWER, department="Machining", machine_codes=["CNC-001"]
+    )
+    _, engineer_token = _seed_actor(
+        store, role=UserRole.ENGINEER, department="Machining", machine_codes=["CNC-001"]
+    )
+
+    seeded_docs: dict[str, dict[str, Any]] = {}
+    upload_cases = [
+        ("CNC-001", "Machining", "CONFIDENTIAL", "eng_cnc1.txt", b"engineer cnc1 sop\n"),
+        ("CNC-001", "Quality", "CONFIDENTIAL", "qual_cnc1.txt", b"quality cnc1 sop\n"),
+        ("CNC-001", "Machining", "RESTRICTED", "rest_cnc1.txt", b"restricted cnc1 sop\n"),
+        ("PRESS-001", "Machining", "INTERNAL", "eng_press1.txt", b"machining press1 sop\n"),
+    ]
+    for mid, dept, level, fname, raw in upload_cases:
+        body, ctype = _encode_multipart_formdata(
+            fields={
+                "machine_id": mid,
+                "machine_type": "Industrial Asset",
+                "department": dept,
+                "version": "1.0",
+                "access_level": level,
+            },
+            files={"file": (fname, raw, "text/plain")},
+        )
+        code, created = _asgi_bytes_request(
+            app,
+            "POST",
+            "/api/v1/knowledge-base/documents",
+            raw_body=body,
+            headers={"Authorization": f"Bearer {admin_token}", "Content-Type": ctype},
+        )
+        assert code == 201
+        seeded_docs[fname] = created
+
+    eng_doc_id = seeded_docs["eng_cnc1.txt"]["id"]
+    qual_doc_id = seeded_docs["qual_cnc1.txt"]["id"]
+    rest_doc_id = seeded_docs["rest_cnc1.txt"]["id"]
+    press_doc_id = seeded_docs["eng_press1.txt"]["id"]
+
+    # 1. Unauthenticated -> 401
+    c_u_re, _ = _asgi_bytes_request(
+        app, "POST", f"/api/v1/knowledge-base/documents/{eng_doc_id}/reindex"
+    )
+    c_u_del, _ = _asgi_bytes_request(
+        app, "DELETE", f"/api/v1/knowledge-base/documents/{eng_doc_id}"
+    )
+    assert c_u_re == 401
+    assert c_u_del == 401
+
+    # 2. VIEWER denied -> 403 on both reindex and delete
+    c_v_re, _ = _asgi_bytes_request(
+        app,
+        "POST",
+        f"/api/v1/knowledge-base/documents/{eng_doc_id}/reindex",
+        headers={"Authorization": f"Bearer {viewer_token}"},
+    )
+    c_v_del, _ = _asgi_bytes_request(
+        app,
+        "DELETE",
+        f"/api/v1/knowledge-base/documents/{eng_doc_id}",
+        headers={"Authorization": f"Bearer {viewer_token}"},
+    )
+    assert c_v_re == 403
+    assert c_v_del == 403
+
+    # 3. ENGINEER cross-machine, cross-dept, and RESTRICTED denied -> 403 + AuditLog
+    for target_id in (press_doc_id, qual_doc_id, rest_doc_id):
+        re_code, _ = _asgi_bytes_request(
+            app,
+            "POST",
+            f"/api/v1/knowledge-base/documents/{target_id}/reindex",
+            headers={"Authorization": f"Bearer {engineer_token}"},
+        )
+        del_code, _ = _asgi_bytes_request(
+            app,
+            "DELETE",
+            f"/api/v1/knowledge-base/documents/{target_id}",
+            headers={"Authorization": f"Bearer {engineer_token}"},
+        )
+        assert re_code == 403
+        assert del_code == 403
+    assert any(a.action == "KB_DOCUMENT_REINDEX_DENIED" for a in store.audit_logs)
+    assert any(a.action == "KB_DOCUMENT_DELETE_DENIED" for a in store.audit_logs)
+
+    # 4. Forged client fields rejected -> 422 + audit
+    forged_body = json.dumps({"role": "ADMIN", "status": "INDEXED"}).encode()
+    f_re, _ = _asgi_bytes_request(
+        app,
+        "POST",
+        f"/api/v1/knowledge-base/documents/{eng_doc_id}/reindex",
+        raw_body=forged_body,
+        headers={
+            "Authorization": f"Bearer {engineer_token}",
+            "Content-Type": "application/json",
+        },
+    )
+    f_del, _ = _asgi_bytes_request(
+        app,
+        "DELETE",
+        f"/api/v1/knowledge-base/documents/{eng_doc_id}",
+        raw_body=forged_body,
+        headers={
+            "Authorization": f"Bearer {engineer_token}",
+            "Content-Type": "application/json",
+        },
+    )
+    assert f_re == 422
+    assert f_del == 422
+    assert any(a.action == "KB_DOCUMENT_REINDEX_REJECTED" for a in store.audit_logs)
+    assert any(a.action == "KB_DOCUMENT_DELETE_REJECTED" for a in store.audit_logs)
+
+    # 5. Unknown UUID -> 404
+    missing_id = uuid.uuid4()
+    m_re, _ = _asgi_bytes_request(
+        app,
+        "POST",
+        f"/api/v1/knowledge-base/documents/{missing_id}/reindex",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    m_del, _ = _asgi_bytes_request(
+        app,
+        "DELETE",
+        f"/api/v1/knowledge-base/documents/{missing_id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert m_re == 404
+    assert m_del == 404
+
+    # 6. Authorized ENGINEER re-index enforces Day 15 gate cleanly (501, stays UPLOADED)
+    ok_re, re_payload = _asgi_bytes_request(
+        app,
+        "POST",
+        f"/api/v1/knowledge-base/documents/{eng_doc_id}/reindex",
+        headers={"Authorization": f"Bearer {engineer_token}"},
+    )
+    assert ok_re == 501
+    assert "scheduled for Phase 3" in re_payload["detail"]
+    eng_doc = next(d for d in store.documents if str(d.id) == eng_doc_id)
+    assert eng_doc.status == DocumentStatus.UPLOADED.value
+    assert any(a.action == "KB_DOCUMENT_REINDEX_NOT_IMPLEMENTED" for a in store.audit_logs)
+
+    # 7. DB failure during delete rolls back safely and does NOT unlink file on disk
+    class _FailingDeleteSession(_KBFakeSession):
+        def __init__(self, test_store: _KBTestStore) -> None:
+            super().__init__(test_store)
+            self._armed = True
+
+        def commit(self) -> None:
+            if self._armed and self._pending_deletes:
+                self._armed = False
+                raise RuntimeError("Simulated DB failure postgresql://user:secret@db/x")
+            super().commit()
+
+    failing_del_app = _build_kb_test_app(
+        store, storage_dir, session_override=_FailingDeleteSession(store)
+    )
+    fail_del_code, fail_del_payload = _asgi_bytes_request(
+        failing_del_app,
+        "DELETE",
+        f"/api/v1/knowledge-base/documents/{eng_doc_id}",
+        headers={"Authorization": f"Bearer {engineer_token}"},
+    )
+    assert fail_del_code == 500
+    assert "postgresql://" not in json.dumps(fail_del_payload)
+    eng_file = storage_dir / seeded_docs["eng_cnc1.txt"]["storage_key"]
+    assert eng_file.exists()
+
+    # 8. Authorized ENGINEER deletes scoped document -> 200, DB row + local binary removed
+    ok_del, del_payload = _asgi_bytes_request(
+        app,
+        "DELETE",
+        f"/api/v1/knowledge-base/documents/{eng_doc_id}",
+        headers={"Authorization": f"Bearer {engineer_token}"},
+    )
+    assert ok_del == 200
+    assert del_payload == {
+        "id": eng_doc_id,
+        "original_filename": "eng_cnc1.txt",
+        "machine_id": "CNC-001",
+        "status": "DELETED",
+    }
+    assert not eng_file.exists()
+    assert all(str(d.id) != eng_doc_id for d in store.documents)
+    assert any(a.action == "KB_DOCUMENT_DELETED" for a in store.audit_logs)
+
+    after_get, _ = _asgi_bytes_request(
+        app,
+        "GET",
+        f"/api/v1/knowledge-base/documents/{eng_doc_id}",
+        headers={"Authorization": f"Bearer {engineer_token}"},
+    )
+    assert after_get == 404
+
+    # 9. ADMIN deletes RESTRICTED document across departments cleanly -> 200
+    admin_del, _ = _asgi_bytes_request(
+        app,
+        "DELETE",
+        f"/api/v1/knowledge-base/documents/{rest_doc_id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert admin_del == 200
+    assert not (storage_dir / seeded_docs["rest_cnc1.txt"]["storage_key"]).exists()

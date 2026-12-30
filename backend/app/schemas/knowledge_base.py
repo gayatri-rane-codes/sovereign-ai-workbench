@@ -86,3 +86,14 @@ class DocumentListResponse(BaseModel):
 
     items: list[DocumentResponse]
     total: int = Field(..., ge=0)
+
+
+class DocumentDeleteResponse(BaseModel):
+    """Sanitized confirmation returned after deleting a Knowledge Base document."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: uuid.UUID
+    original_filename: str
+    machine_id: str
+    status: str = "DELETED"

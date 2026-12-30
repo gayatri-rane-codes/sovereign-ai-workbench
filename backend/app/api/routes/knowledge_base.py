@@ -1,5 +1,6 @@
 """RBAC- and machine-scope-protected Knowledge Base document upload and metadata endpoints."""
 
+import json
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -18,6 +19,8 @@ from app.knowledge_base.service import (
     DocumentAuthorizationError,
     DocumentPersistenceError,
     DuplicateDocumentError,
+    authorize_reindex_knowledge_document,
+    delete_knowledge_document,
     get_accessible_document,
     get_document_storage_dep,
     list_accessible_documents,
@@ -28,6 +31,7 @@ from app.knowledge_base.storage import LocalDocumentStorage
 from app.knowledge_base.validation import DocumentValidationError
 from app.models.user import User
 from app.schemas.knowledge_base import (
+    DocumentDeleteResponse,
     DocumentListResponse,
     DocumentMetadataInput,
     DocumentResponse,
@@ -295,3 +299,145 @@ async def get_kb_document_detail(
             detail="Requested Knowledge Base document was not found.",
         )
     return to_document_response(document)
+
+
+async def _reject_unexpected_mutating_body(
+    request: Request,
+    db: Session,
+    *,
+    current_user: User,
+    document_id: uuid.UUID,
+    audit_action: str,
+) -> None:
+    raw_body = await request.body()
+    if not raw_body.strip():
+        return
+    try:
+        parsed = json.loads(raw_body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        record_audit_event(
+            db,
+            action=audit_action,
+            resource_type="document",
+            resource_id=str(document_id),
+            user_id=current_user.id,
+            outcome="DENIED",
+            metadata={"reason": "invalid_request_body", "path": request.url.path},
+            commit=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Client-supplied parameters are not accepted for this operation.",
+        ) from exc
+
+    if not isinstance(parsed, dict) or parsed:
+        record_audit_event(
+            db,
+            action=audit_action,
+            resource_type="document",
+            resource_id=str(document_id),
+            user_id=current_user.id,
+            outcome="DENIED",
+            metadata={
+                "reason": "forged_or_unexpected_fields",
+                "fields": sorted(parsed.keys()) if isinstance(parsed, dict) else ["non_object"],
+                "path": request.url.path,
+            },
+            commit=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Client-supplied role, ownership, machine, classification, or status fields "
+            "are not permitted.",
+        )
+
+
+@router.post(
+    "/documents/{document_id}/reindex",
+    status_code=status.HTTP_501_NOT_IMPLEMENTED,
+)
+async def reindex_kb_document(
+    document_id: uuid.UUID,
+    request: Request,
+    current_user: User = Depends(_require_kb_manager),
+    db: Session = Depends(get_db_dep),
+) -> None:
+    """Enforce RBAC and ADR-008 authorization on re-index requests (indexing is Day 16-17)."""
+    await _reject_unexpected_mutating_body(
+        request,
+        db,
+        current_user=current_user,
+        document_id=document_id,
+        audit_action="KB_DOCUMENT_REINDEX_REJECTED",
+    )
+    try:
+        document = authorize_reindex_knowledge_document(
+            db,
+            document_id=document_id,
+            current_user=current_user,
+            request_path=request.url.path,
+        )
+    except DocumentAuthorizationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
+
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Requested Knowledge Base document was not found.",
+        )
+
+    raise HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail="Document extraction, chunking, and re-indexing are scheduled for Phase 3 "
+        "Days 16-17 and are not yet implemented.",
+    )
+
+
+@router.delete(
+    "/documents/{document_id}",
+    response_model=DocumentDeleteResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def delete_kb_document(
+    document_id: uuid.UUID,
+    request: Request,
+    current_user: User = Depends(_require_kb_manager),
+    db: Session = Depends(get_db_dep),
+    storage: LocalDocumentStorage = Depends(get_document_storage_dep),
+) -> DocumentDeleteResponse:
+    """Delete an authorized Knowledge Base document record and its local binary file."""
+    await _reject_unexpected_mutating_body(
+        request,
+        db,
+        current_user=current_user,
+        document_id=document_id,
+        audit_action="KB_DOCUMENT_DELETE_REJECTED",
+    )
+    try:
+        deleted = delete_knowledge_document(
+            db,
+            document_id=document_id,
+            current_user=current_user,
+            request_path=request.url.path,
+            storage=storage,
+        )
+    except DocumentAuthorizationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
+    except DocumentPersistenceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(exc),
+        ) from exc
+
+    if deleted is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Requested Knowledge Base document was not found.",
+        )
+    return deleted

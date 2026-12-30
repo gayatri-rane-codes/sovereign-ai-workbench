@@ -163,3 +163,42 @@ Phase 3 — Day 01 (Overall Day 15 of 30): Knowledge Base relational + `pgvector
 
 ### Infrastructure-Dependent Checks Not Completed
 - None: both local Docker PostgreSQL 16 + `pgvector 0.8.7` (`sovereign_workbench_postgres`) and local Ollama (`qwen2.5:3b`, `nomic-embed-text:latest`) were reachable and tested live on host (`103 passed, 0 failed, 0 skipped`).
+
+---
+
+## 26. Final Day 15 Gap Closure — Role-Restricted `DELETE` and `Re-Index` Gate
+
+### Gap Investigated (`docs/DEVELOPMENT_ROADMAP.md` Line 97)
+- `docs/DEVELOPMENT_ROADMAP.md` Day 15 specifies: *"Enforce role restrictions on upload, re-index, and delete"*, while Day 16–17 schedule text extraction, chunking, `nomic-embed-text` embeddings, and chunked re-indexing mechanics (`UPLOADED -> INDEXING -> INDEXED / FAILED`).
+- Prior commits (`cd7a58cb`, `01d019ae`, `467b3cc3`) delivered ORM models (`Document`, `DocumentChunk`), `0003_knowledge_base_documents`, upload validation, SHA-256 deduplication, atomic local storage, and `POST`/`GET /api/v1/knowledge-base/documents{,/{document_id}}`, without exposing `delete` or `re-index` endpoints.
+
+### Changes Implemented (Minimal Safe Day 15 Completion Without Premature RAG)
+1. **`DELETE /api/v1/knowledge-base/documents/{document_id}` (`200 OK`):**
+   - Schema `DocumentDeleteResponse` (`id`, `original_filename`, `machine_id`, `status="DELETED"`).
+   - Enforces `Capability.MANAGE_KNOWLEDGE_BASE` (`ENGINEER`/`ADMIN` only; `VIEWER` rejected `403` + `RBAC_AUTHORIZATION_DENIED`) and `can_access_document_metadata` (`ADR-008`: non-admins must match machine scope and department rules, `RESTRICTED` is `ADMIN`-only; denials audit `KB_DOCUMENT_DELETE_DENIED`).
+   - Rejects unexpected request body fields with `422` + `KB_DOCUMENT_DELETE_REJECTED`.
+   - Deletes the DB `Document` record (cascading child `DocumentChunk` rows via `ON DELETE CASCADE`) + writes `KB_DOCUMENT_DELETED` to `AuditLog` before removing the local file (`storage.delete_file(storage_key)`), preserving the local binary on DB rollback.
+2. **`POST /api/v1/knowledge-base/documents/{document_id}/reindex` (`501 Not Implemented` Gate):**
+   - Enforces `Capability.MANAGE_KNOWLEDGE_BASE`, `ADR-008` classification/department/machine scope (`403` + `KB_DOCUMENT_REINDEX_DENIED`), missing document `404`, and forged body rejection (`422` + `KB_DOCUMENT_REINDEX_REJECTED`) server-side.
+   - For authorized callers, records `KB_DOCUMENT_REINDEX_NOT_IMPLEMENTED` in `AuditLog`, leaves `Document.status` at `UPLOADED`, and returns `501 Not Implemented` explaining extraction/chunking/re-indexing are scheduled for Phase 3 Days 16–17 (per `DEVELOPMENT_RULES.md` §2.1, no fake indexing is simulated).
+
+### Files Modified in This Gap Closure
+- `backend/app/schemas/knowledge_base.py`
+- `backend/app/knowledge_base/service.py`
+- `backend/app/knowledge_base/__init__.py`
+- `backend/app/api/routes/knowledge_base.py`
+- `backend/tests/test_knowledge_base_upload.py`
+- `backend/tests/test_knowledge_base_postgres_integration.py`
+- `docs/progress/DAY-15-REPORT.md`, `PROJECT_STATE.md`, `WORK_LOG.md`, `NEXT_ACTIONS.md`
+
+### Deliberately Deferred to Phase 3 Days 16–18
+- Local text extraction (`pypdf`, `python-docx`, UTF-8 CSV/TXT/MD), configurable chunking, `nomic-embed-text` embedding generation, `INDEXING`/`INDEXED`/`FAILED` transition, permission-aware pgvector search, and live `search_knowledge_base` agent integration remain deferred to `P3-D2`–`P3-D4`.
+
+### Verification Executed After Final Code Edit
+- `.\.venv\Scripts\ruff.exe check app tests alembic`: `All checks passed!` (`0` errors)
+- `.\.venv\Scripts\ruff.exe format --check app tests alembic`: `99 files already formatted`
+- `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox): **89 passed, 0 failed, 15 deselected** in `6.15s`
+- `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite): **104 passed, 0 failed, 0 skipped** in `54.45s`
+- `.\.venv\Scripts\alembic.exe current` & `alembic check`: `0003_knowledge_base_documents (head)`, `No new upgrade operations detected.`
+- `psql` (`sovereign_workbench`): `version_num=0003_knowledge_base_documents`, `assets_count=5`, `docs_count=0`, `audits_count=0`
+- Secret scan & `.gitignore` check: **0** secret matches; `.env`, `backend\.venv`, `storage/` ignored.

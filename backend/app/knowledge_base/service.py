@@ -20,7 +20,11 @@ from app.models.asset import Asset
 from app.models.enums import DocumentFormat, DocumentStatus, UserRole
 from app.models.knowledge_base import Document
 from app.models.user import User
-from app.schemas.knowledge_base import DocumentMetadataInput, DocumentResponse
+from app.schemas.knowledge_base import (
+    DocumentDeleteResponse,
+    DocumentMetadataInput,
+    DocumentResponse,
+)
 from app.services.audit_service import record_audit_event
 
 
@@ -393,3 +397,153 @@ def get_accessible_document(
         raise DocumentAuthorizationError("Access to the requested document is denied.")
 
     return document
+
+
+def _authorize_existing_document_manage(
+    db: Session,
+    *,
+    document_id: uuid.UUID,
+    current_user: User,
+    request_path: str,
+    denied_action: str,
+) -> Document | None:
+    """Enforce ADR-008 classification, department, and machine isolation on mutating KB actions."""
+    document = db.scalar(select(Document).where(Document.id == document_id))
+    if document is None:
+        return None
+
+    if not can_access_document_metadata(
+        current_user,
+        classification=document.access_level,
+        department=document.department,
+        machine_id=document.machine_id,
+    ):
+        record_audit_event(
+            db,
+            action=denied_action,
+            resource_type="document",
+            resource_id=str(document_id),
+            user_id=current_user.id,
+            outcome="DENIED",
+            metadata={
+                "user_role": current_user.role,
+                "machine_id": document.machine_id,
+                "department": document.department,
+                "access_level": document.access_level,
+                "path": request_path,
+            },
+            commit=True,
+        )
+        raise DocumentAuthorizationError(
+            "Insufficient permissions for the requested document classification, "
+            "department, or machine scope."
+        )
+
+    return document
+
+
+def authorize_reindex_knowledge_document(
+    db: Session,
+    *,
+    document_id: uuid.UUID,
+    current_user: User,
+    request_path: str,
+) -> Document | None:
+    """Enforce role/scope checks for re-index requests; defer execution to Days 16-17."""
+    document = _authorize_existing_document_manage(
+        db,
+        document_id=document_id,
+        current_user=current_user,
+        request_path=request_path,
+        denied_action="KB_DOCUMENT_REINDEX_DENIED",
+    )
+    if document is None:
+        return None
+
+    record_audit_event(
+        db,
+        action="KB_DOCUMENT_REINDEX_NOT_IMPLEMENTED",
+        resource_type="document",
+        resource_id=str(document.id),
+        user_id=current_user.id,
+        outcome="NOT_IMPLEMENTED",
+        metadata={
+            "user_role": current_user.role,
+            "machine_id": document.machine_id,
+            "department": document.department,
+            "access_level": document.access_level,
+            "path": request_path,
+        },
+        commit=True,
+    )
+    return document
+
+
+def delete_knowledge_document(
+    db: Session,
+    *,
+    document_id: uuid.UUID,
+    current_user: User,
+    request_path: str,
+    storage: LocalDocumentStorage,
+) -> DocumentDeleteResponse | None:
+    """Delete an authorized document record (and cascaded chunks) plus its local stored binary."""
+    document = _authorize_existing_document_manage(
+        db,
+        document_id=document_id,
+        current_user=current_user,
+        request_path=request_path,
+        denied_action="KB_DOCUMENT_DELETE_DENIED",
+    )
+    if document is None:
+        return None
+
+    doc_id = document.id
+    original_filename = document.original_filename
+    machine_id = document.machine_id
+    storage_key = document.storage_key
+    department = document.department
+    access_level = document.access_level
+    file_format = document.file_format
+
+    try:
+        db.delete(document)
+        db.flush()
+        record_audit_event(
+            db,
+            action="KB_DOCUMENT_DELETED",
+            resource_type="document",
+            resource_id=str(doc_id),
+            user_id=current_user.id,
+            outcome="SUCCESS",
+            metadata={
+                "user_role": current_user.role,
+                "machine_id": machine_id,
+                "department": department,
+                "access_level": access_level,
+                "file_format": file_format,
+                "storage_key": storage_key,
+                "path": request_path,
+            },
+            commit=False,
+        )
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        _safe_record_failure_audit(
+            db,
+            action="KB_DOCUMENT_DELETE_FAILED",
+            resource_id=str(doc_id),
+            user_id=current_user.id,
+            error_type=type(exc).__name__,
+            request_path=request_path,
+        )
+        raise DocumentPersistenceError("Failed to delete Knowledge Base document.") from exc
+
+    storage.delete_file(storage_key)
+    return DocumentDeleteResponse(
+        id=doc_id,
+        original_filename=original_filename,
+        machine_id=machine_id,
+        status="DELETED",
+    )
