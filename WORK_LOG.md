@@ -482,3 +482,22 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** None.
 - **Decisions:** None beyond preserving existing Day 15 scope boundaries.
 - **Remaining Work:** Commit final polish, push to `origin/main`, verify remote SHA, and stop for Day 16 authorization.
+
+---
+
+## 2026-12-31 — Session 19: Phase 3 — Day 2 / Overall Day 16 (Extraction, Chunking & Local Vector Embedding Indexing)
+
+### Entry 1 — Local Extraction, Technical Normalization, Configurable Chunker, Ollama `768`-Dim Embeddings & Re-Index Pipeline
+- **Task Attempted:** Implement complete Phase 3 Day 2 (`P3-D2`) pipeline taking uploaded documents (`UPLOADED` / `FAILED` / `INDEXED`) through local binary retrieval, format extraction (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`), technical normalization, configurable chunking, live `nomic-embed-text:latest` 768-dim validation via `ModelRouter`, atomic `DocumentChunk` PostgreSQL replacement, status lifecycle (`UPLOADED -> INDEXING -> INDEXED / FAILED`), and `POST /api/v1/knowledge-base/documents/{document_id}/reindex`.
+- **Changes Made:** Created `backend/app/knowledge_base/{normalization,extraction,chunking,embeddings}.py`, `backend/tests/test_knowledge_base_indexing.py`, and `docs/progress/DAY-16-REPORT.md`; updated `.env.example`, `backend/app/core/config.py`, `backend/app/knowledge_base/{__init__,storage,service}.py`, `backend/app/schemas/knowledge_base.py`, `backend/app/api/routes/knowledge_base.py`, `backend/tests/{test_knowledge_base_upload,test_knowledge_base_postgres_integration}.py`, `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `104 files already formatted`.
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) -> **96 passed, 16 deselected in 15.51s**.
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 13 PostgreSQL tests, and 7 live Ollama checks including real PDF/DOCX/CSV indexing into `pgvector(768)`) -> **112 passed, 0 failed, 0 skipped in 114.85s**.
+  - `.\.venv\Scripts\alembic.exe current` (`0003_knowledge_base_documents (head)`) & `alembic check` (`No new upgrade operations detected.`).
+  - `psql` (`sovereign_workbench`) -> `assets_count=5`, `docs_count=0`, `chunks_count=0`, `audits_count=0`.
+  - Secret scan `0` matches; `.env`, `backend\.venv`, `storage/` ignored.
+- **Results:** Every `P3-D2` requirement implemented and verified end-to-end against PostgreSQL 16 + `pgvector(768)` and live Ollama `nomic-embed-text:latest` without touching Day 17 retrieval or `search_knowledge_base` (`NOT_IMPLEMENTED`).
+- **Errors:** Fixed two bugs caught immediately by initial test runs: (1) `AIProviderError` stores message via `str(exc)` rather than `.detail` in `embeddings.py`, and (2) `_KBFakeSession` needed to defer `DocumentChunk` delete until `commit()` to accurately emulate SQLAlchemy rollback during simulated chunk-commit outages.
+- **Decisions:** Enforced atomic `UPDATE documents SET status='INDEXING' ... WHERE status != 'INDEXING'` claim prior to slow local extraction/Ollama calls so concurrent indexing returns `409 Conflict`, replaced chunks cleanly in one transaction, returned truthful HTTP codes (`422` extraction, `503` Ollama/model/embedding failure, `500` storage/DB) while persisting `FAILED` + retained `chunk_count` + redacted `error_message`, and prohibited silent fallback models.
+- **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 3 Day 3 (`P3-D3`) authorization.

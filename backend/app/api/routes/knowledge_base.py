@@ -11,19 +11,25 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.formparsers import MultiPartException
 
+from app.ai import ModelRouter
+from app.ai.router import get_model_router_dep
 from app.core.config import Settings, get_settings_dep
 from app.core.rbac import Capability, require_capability
 from app.db.session import get_db_dep
+from app.knowledge_base.chunking import DocumentChunkingError
+from app.knowledge_base.embeddings import DocumentEmbeddingError
+from app.knowledge_base.extraction import DocumentExtractionError
 from app.knowledge_base.service import (
     AssetNotFoundError,
+    DocumentAlreadyIndexingError,
     DocumentAuthorizationError,
     DocumentPersistenceError,
     DuplicateDocumentError,
-    authorize_reindex_knowledge_document,
     delete_knowledge_document,
     get_accessible_document,
     get_document_storage_dep,
     list_accessible_documents,
+    reindex_knowledge_document,
     to_document_response,
     upload_knowledge_document,
 )
@@ -32,6 +38,7 @@ from app.knowledge_base.validation import DocumentValidationError
 from app.models.user import User
 from app.schemas.knowledge_base import (
     DocumentDeleteResponse,
+    DocumentIndexResponse,
     DocumentListResponse,
     DocumentMetadataInput,
     DocumentResponse,
@@ -354,15 +361,19 @@ async def _reject_unexpected_mutating_body(
 
 @router.post(
     "/documents/{document_id}/reindex",
-    status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    response_model=DocumentIndexResponse,
+    status_code=status.HTTP_200_OK,
 )
 async def reindex_kb_document(
     document_id: uuid.UUID,
     request: Request,
     current_user: User = Depends(_require_kb_manager),
     db: Session = Depends(get_db_dep),
-) -> None:
-    """Enforce RBAC and ADR-008 authorization on re-index requests (indexing is Day 16-17)."""
+    settings: Settings = Depends(get_settings_dep),
+    model_router: ModelRouter = Depends(get_model_router_dep),
+    storage: LocalDocumentStorage = Depends(get_document_storage_dep),
+) -> DocumentIndexResponse:
+    """Extract, normalize, chunk, embed locally via Ollama, and store pgvector chunks."""
     await _reject_unexpected_mutating_body(
         request,
         db,
@@ -371,10 +382,13 @@ async def reindex_kb_document(
         audit_action="KB_DOCUMENT_REINDEX_REJECTED",
     )
     try:
-        document = authorize_reindex_knowledge_document(
+        indexed = await reindex_knowledge_document(
             db,
             document_id=document_id,
             current_user=current_user,
+            settings=settings,
+            model_router=model_router,
+            storage=storage,
             request_path=request.url.path,
         )
     except DocumentAuthorizationError as exc:
@@ -382,18 +396,33 @@ async def reindex_kb_document(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=str(exc),
         ) from exc
+    except DocumentAlreadyIndexingError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+    except (DocumentExtractionError, DocumentChunkingError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=exc.detail,
+        ) from exc
+    except DocumentEmbeddingError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=exc.detail,
+        ) from exc
+    except DocumentPersistenceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(exc),
+        ) from exc
 
-    if document is None:
+    if indexed is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Requested Knowledge Base document was not found.",
         )
-
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Document extraction, chunking, and re-indexing are scheduled for Phase 3 "
-        "Days 16-17 and are not yet implemented.",
-    )
+    return indexed
 
 
 @router.delete(

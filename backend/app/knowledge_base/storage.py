@@ -64,6 +64,17 @@ class LocalDocumentStorage:
                     pass
             raise DocumentStorageError("Failed to persist uploaded document locally.") from exc
 
+    def read_bytes(self, storage_key: str) -> bytes:
+        """Read validated local document bytes strictly inside the configured storage root."""
+        target = self.resolve_safe_path(storage_key)
+        try:
+            with open(target, "rb") as fh:
+                return fh.read()
+        except FileNotFoundError as exc:
+            raise DocumentStorageError("Stored document binary was not found locally.") from exc
+        except OSError as exc:
+            raise DocumentStorageError("Failed to read stored document binary locally.") from exc
+
     def delete_file(self, storage_key: str) -> None:
         """Best-effort cleanup of a newly written file after DB transaction failure."""
         try:

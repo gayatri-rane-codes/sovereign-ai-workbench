@@ -49,7 +49,8 @@ Ordered backlog of upcoming engineering tasks. Only tasks verified complete shou
 | Task ID | Description | Priority | Dependencies | Completion Criteria | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | P3-D1 | Implement `Document` & `DocumentChunk` (`pgvector(768)`) ORM models, `0003` migration, validated upload/list/detail/delete APIs, and role-gated `re-index` (`501`) | High | P2-D7 + Owner Approval | Models, migrations, validation, delete/reindex role restrictions, and tests pass | DONE |
-| P3-D2 | Implement local document text extraction, deterministic chunking, `nomic-embed-text` `pgvector(768)` indexing, and status lifecycle | High | P3-D1 + Owner Approval | Extraction, chunking, embeddings, and `INDEXED`/`FAILED` lifecycle pass unit & PostgreSQL+Ollama tests | PENDING |
+| P3-D2 | Implement local document text extraction, deterministic chunking, `nomic-embed-text` `pgvector(768)` indexing, and status lifecycle | High | P3-D1 + Owner Approval | Extraction, chunking, embeddings, and `INDEXED`/`FAILED` lifecycle pass unit & PostgreSQL+Ollama tests | DONE |
+| P3-D3 | Implement permission-aware `pgvector` semantic retrieval, `ADR-008` SQL predicates, and deterministic source citations | High | P3-D2 + Owner Approval | Vector similarity search with SQL `ADR-008`/machine scope filtering and citations passes unit & live Postgres+Ollama tests | PENDING |
 
 ---
 

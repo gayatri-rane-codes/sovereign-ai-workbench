@@ -13,7 +13,19 @@ import docx
 import pytest
 from pypdf import PdfWriter
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.sql.dml import Delete, Update
 
+from app.ai import (
+    AITaskType,
+    EmbeddingProvider,
+    EmbeddingRequest,
+    EmbeddingResponse,
+    ModelRoute,
+    ModelRouter,
+    ProviderConnectionError,
+    ProviderHealthStatus,
+)
+from app.ai.router import get_model_router_dep
 from app.core.config import Settings
 from app.core.rbac import DocumentClassification
 from app.core.security import create_access_token, hash_password
@@ -27,10 +39,53 @@ from app.knowledge_base import (
 from app.main import create_app
 from app.models.asset import Asset
 from app.models.enums import DocumentFormat, DocumentStatus, UserRole
-from app.models.knowledge_base import Document
+from app.models.knowledge_base import EMBEDDING_DIMENSION, Document, DocumentChunk
 from app.models.operations import AuditLog
 from app.models.user import User, UserMachineScope
 from tests.test_auth_api import _drive_coro
+
+
+class _DeterministicTestEmbeddingProvider(EmbeddingProvider):
+    provider_name = "ollama-test-local"
+
+    def __init__(self, *, reachable: bool = True, fail_embed: bool = False) -> None:
+        self._reachable = reachable
+        self._fail_embed = fail_embed
+
+    async def health_check(self) -> ProviderHealthStatus:
+        return ProviderHealthStatus(
+            provider=self.provider_name,
+            reachable=self._reachable,
+            installed_models=["nomic-embed-text:latest"] if self._reachable else [],
+            detail="OK" if self._reachable else "Offline",
+        )
+
+    async def embed(self, request: EmbeddingRequest) -> EmbeddingResponse:
+        if self._fail_embed:
+            raise ProviderConnectionError("Simulated Ollama outage", provider=self.provider_name)
+        vectors = [[0.005] * EMBEDDING_DIMENSION for _ in request.texts]
+        return EmbeddingResponse(
+            provider=self.provider_name,
+            model=request.model or "nomic-embed-text",
+            embeddings=vectors,
+            dimensions=EMBEDDING_DIMENSION,
+        )
+
+
+def _make_fake_embed_router(*, reachable: bool = True, fail_embed: bool = False) -> ModelRouter:
+    provider = _DeterministicTestEmbeddingProvider(reachable=reachable, fail_embed=fail_embed)
+    return ModelRouter(
+        text_providers={},
+        embedding_providers={provider.provider_name: provider},
+        routes={
+            AITaskType.EMBEDDING: ModelRoute(
+                task=AITaskType.EMBEDDING,
+                provider_name=provider.provider_name,
+                model_name="nomic-embed-text",
+                modality="embedding",
+            )
+        },
+    )
 
 
 def _build_valid_pdf_bytes(text_marker: str = "Sovereign Workbench Test") -> bytes:
@@ -162,7 +217,13 @@ class _KBTestStore:
         }
         self.scopes: list[UserMachineScope] = []
         self.documents: list[Document] = []
+        self.chunks: list[DocumentChunk] = []
         self.audit_logs: list[AuditLog] = []
+
+
+class _FakeExecuteResult:
+    def __init__(self, rowcount: int) -> None:
+        self.rowcount = rowcount
 
 
 class _KBFakeSession:
@@ -171,6 +232,7 @@ class _KBFakeSession:
         self._pending: list[Any] = []
         self._flushed: list[Any] = []
         self._pending_deletes: list[Any] = []
+        self._pending_chunk_deletes_doc_id: uuid.UUID | None = None
 
     def add(self, obj: Any) -> None:
         now = datetime.now(tz=UTC)
@@ -182,11 +244,34 @@ class _KBFakeSession:
             obj.updated_at = now
         self._pending.append(obj)
 
+    def add_all(self, objs: list[Any]) -> None:
+        for obj in objs:
+            self.add(obj)
+
     def delete(self, obj: Any) -> None:
         self._pending_deletes.append(obj)
 
     def refresh(self, _obj: Any) -> None:
         pass
+
+    def execute(self, stmt: Any) -> _FakeExecuteResult:
+        compiled = stmt.compile()
+        params = compiled.params
+        if isinstance(stmt, Update):
+            doc_id = next((v for v in params.values() if isinstance(v, uuid.UUID)), None)
+            target = next((d for d in self.store.documents if d.id == doc_id), None)
+            if target is None or target.status == DocumentStatus.INDEXING.value:
+                return _FakeExecuteResult(rowcount=0)
+            target.status = DocumentStatus.INDEXING.value
+            target.error_message = None
+            return _FakeExecuteResult(rowcount=1)
+        if isinstance(stmt, Delete):
+            doc_id = next((v for v in params.values() if isinstance(v, uuid.UUID)), None)
+            self._pending_chunk_deletes_doc_id = doc_id
+            return _FakeExecuteResult(
+                rowcount=sum(1 for c in self.store.chunks if c.document_id == doc_id)
+            )
+        return _FakeExecuteResult(rowcount=0)
 
     def flush(self) -> None:
         for obj in self._pending:
@@ -196,14 +281,33 @@ class _KBFakeSession:
                 ]
                 if any(d.sha256_checksum == obj.sha256_checksum for d in existing_docs):
                     raise IntegrityError("duplicate sha256", params=None, orig=Exception("unique"))
+            elif isinstance(obj, DocumentChunk):
+                stored_chunks = [
+                    c
+                    for c in self.store.chunks
+                    if c.document_id != self._pending_chunk_deletes_doc_id
+                ]
+                existing_chunks = stored_chunks + [
+                    item for item in self._flushed if isinstance(item, DocumentChunk)
+                ]
+                if any(
+                    c.document_id == obj.document_id and c.chunk_index == obj.chunk_index
+                    for c in existing_chunks
+                ):
+                    raise IntegrityError("duplicate chunk", params=None, orig=Exception("unique"))
             self._flushed.append(obj)
         self._pending.clear()
 
     def commit(self) -> None:
         self.flush()
+        if self._pending_chunk_deletes_doc_id is not None:
+            target_id = self._pending_chunk_deletes_doc_id
+            self.store.chunks = [c for c in self.store.chunks if c.document_id != target_id]
+            self._pending_chunk_deletes_doc_id = None
         for obj in self._pending_deletes:
             if isinstance(obj, Document) and obj in self.store.documents:
                 self.store.documents.remove(obj)
+                self.store.chunks = [c for c in self.store.chunks if c.document_id != obj.id]
         self._pending_deletes.clear()
         for obj in self._flushed:
             if isinstance(obj, User):
@@ -217,6 +321,9 @@ class _KBFakeSession:
             elif isinstance(obj, Document):
                 if obj not in self.store.documents:
                     self.store.documents.append(obj)
+            elif isinstance(obj, DocumentChunk):
+                if obj not in self.store.chunks:
+                    self.store.chunks.append(obj)
             elif isinstance(obj, AuditLog):
                 if obj not in self.store.audit_logs:
                     self.store.audit_logs.append(obj)
@@ -228,6 +335,7 @@ class _KBFakeSession:
         self._pending.clear()
         self._flushed.clear()
         self._pending_deletes.clear()
+        self._pending_chunk_deletes_doc_id = None
 
     def close(self) -> None:
         pass
@@ -236,6 +344,10 @@ class _KBFakeSession:
         compiled = stmt.compile()
         sql = str(compiled)
         params = compiled.params
+
+        if "count(*)" in sql.lower() and "FROM document_chunks" in sql:
+            doc_id = next((v for v in params.values() if isinstance(v, uuid.UUID)), None)
+            return sum(1 for c in self.store.chunks if c.document_id == doc_id)
 
         if "FROM assets" in sql:
             for val in params.values():
@@ -320,6 +432,7 @@ def _build_kb_test_app(
     max_upload_size_mb: int = 25,
     session_override: Any | None = None,
     storage_override: LocalDocumentStorage | None = None,
+    model_router_override: ModelRouter | None = None,
 ) -> Any:
     settings = Settings(
         DOCUMENT_STORAGE_PATH=str(storage_dir),
@@ -328,6 +441,7 @@ def _build_kb_test_app(
     app = create_app(settings_override=settings)
     session = session_override or _KBFakeSession(store)
     resolved_storage = storage_override or LocalDocumentStorage(storage_dir)
+    resolved_router = model_router_override or _make_fake_embed_router()
 
     async def _override_db() -> Any:
         return session
@@ -335,8 +449,12 @@ def _build_kb_test_app(
     async def _override_storage() -> LocalDocumentStorage:
         return resolved_storage
 
+    async def _override_router() -> ModelRouter:
+        return resolved_router
+
     app.dependency_overrides[get_db_dep] = _override_db
     app.dependency_overrides[get_document_storage_dep] = _override_storage
+    app.dependency_overrides[get_model_router_dep] = _override_router
     return app
 
 
@@ -1248,18 +1366,34 @@ def test_delete_and_reindex_enforce_rbac_isolation_audit_and_cleanup(tmp_path: P
     assert m_re == 404
     assert m_del == 404
 
-    # 6. Authorized ENGINEER re-index enforces Day 15 gate cleanly (501, stays UPLOADED)
+    # 6. Authorized ENGINEER re-index performs real extraction, chunking, embedding, & persistence
     ok_re, re_payload = _asgi_bytes_request(
         app,
         "POST",
         f"/api/v1/knowledge-base/documents/{eng_doc_id}/reindex",
         headers={"Authorization": f"Bearer {engineer_token}"},
     )
-    assert ok_re == 501
-    assert "scheduled for Phase 3" in re_payload["detail"]
+    assert ok_re == 200, re_payload
+    assert re_payload["status"] == DocumentStatus.INDEXED.value
+    assert re_payload["chunk_count"] >= 1
+    assert re_payload["embedding_dimensions"] == EMBEDDING_DIMENSION
     eng_doc = next(d for d in store.documents if str(d.id) == eng_doc_id)
-    assert eng_doc.status == DocumentStatus.UPLOADED.value
-    assert any(a.action == "KB_DOCUMENT_REINDEX_NOT_IMPLEMENTED" for a in store.audit_logs)
+    assert eng_doc.status == DocumentStatus.INDEXED.value
+    assert eng_doc.chunk_count == re_payload["chunk_count"]
+    assert len([c for c in store.chunks if str(c.document_id) == eng_doc_id]) == eng_doc.chunk_count
+    assert any(a.action == "KB_DOCUMENT_INDEXING_STARTED" for a in store.audit_logs)
+    assert any(a.action == "KB_DOCUMENT_INDEXED" for a in store.audit_logs)
+
+    # Re-indexing again replaces chunks without duplicates
+    ok_re_again, re_again_payload = _asgi_bytes_request(
+        app,
+        "POST",
+        f"/api/v1/knowledge-base/documents/{eng_doc_id}/reindex",
+        headers={"Authorization": f"Bearer {engineer_token}"},
+    )
+    assert ok_re_again == 200
+    assert re_again_payload["chunk_count"] == eng_doc.chunk_count
+    assert len([c for c in store.chunks if str(c.document_id) == eng_doc_id]) == eng_doc.chunk_count
 
     # 7. DB failure during delete rolls back safely and does NOT unlink file on disk
     class _FailingDeleteSession(_KBFakeSession):
@@ -1313,14 +1447,15 @@ def test_delete_and_reindex_enforce_rbac_isolation_audit_and_cleanup(tmp_path: P
     )
     assert after_get == 404
 
-    # 9. ADMIN triggers re-index gate (501) then deletes RESTRICTED doc cleanly -> 200
-    admin_re, _ = _asgi_bytes_request(
+    # 9. ADMIN triggers re-index (200) then deletes RESTRICTED doc cleanly -> 200
+    admin_re, admin_re_payload = _asgi_bytes_request(
         app,
         "POST",
         f"/api/v1/knowledge-base/documents/{rest_doc_id}/reindex",
         headers={"Authorization": f"Bearer {admin_token}"},
     )
-    assert admin_re == 501
+    assert admin_re == 200
+    assert admin_re_payload["status"] == DocumentStatus.INDEXED.value
 
     admin_del, _ = _asgi_bytes_request(
         app,
@@ -1330,3 +1465,147 @@ def test_delete_and_reindex_enforce_rbac_isolation_audit_and_cleanup(tmp_path: P
     )
     assert admin_del == 200
     assert not (storage_dir / seeded_docs["rest_cnc1.txt"]["storage_key"]).exists()
+    assert all(str(c.document_id) != rest_doc_id for c in store.chunks)
+
+
+def test_reindex_failure_recovery_retry_concurrency_and_db_rollback(tmp_path: Path) -> None:
+    """Verify 409 concurrent lock, 422 extraction failure, 503 Ollama retry, and 500 DB rollback."""
+    store = _KBTestStore()
+    storage_dir = tmp_path / "kb_docs"
+    _, engineer_token = _seed_actor(
+        store,
+        role=UserRole.ENGINEER,
+        department="Machining",
+        machine_codes=["CNC-001"],
+    )
+
+    # 1. Blank-page PDF uploads cleanly on Day 1 endpoint, then fails at extraction (422 -> FAILED)
+    working_app = _build_kb_test_app(store, storage_dir)
+    blank_pdf = _build_valid_pdf_bytes("Blank Scanned Placeholder")
+    body_pdf, ctype_pdf = _encode_multipart_formdata(
+        fields={
+            "machine_id": "CNC-001",
+            "machine_type": "CNC",
+            "department": "Machining",
+            "version": "1.0",
+            "access_level": "CONFIDENTIAL",
+        },
+        files={"file": ("scanned_blank.pdf", blank_pdf, "application/pdf")},
+    )
+    up_pdf_code, pdf_meta = _asgi_bytes_request(
+        working_app,
+        "POST",
+        "/api/v1/knowledge-base/documents",
+        raw_body=body_pdf,
+        headers={"Authorization": f"Bearer {engineer_token}", "Content-Type": ctype_pdf},
+    )
+    assert up_pdf_code == 201
+    blank_id = pdf_meta["id"]
+
+    fail_ext_code, fail_ext_payload = _asgi_bytes_request(
+        working_app,
+        "POST",
+        f"/api/v1/knowledge-base/documents/{blank_id}/reindex",
+        headers={"Authorization": f"Bearer {engineer_token}"},
+    )
+    assert fail_ext_code == 422
+    assert "OCR" in fail_ext_payload["detail"]
+    blank_doc = next(d for d in store.documents if str(d.id) == blank_id)
+    assert blank_doc.status == DocumentStatus.FAILED.value
+    assert blank_doc.chunk_count == 0
+    assert blank_doc.error_message is not None
+    assert str(tmp_path) not in blank_doc.error_message
+
+    # 2. Upload valid TXT -> fail on offline Ollama (503) -> retry succeeds (200 -> INDEXED)
+    body_txt, ctype_txt = _encode_multipart_formdata(
+        fields={
+            "machine_id": "CNC-001",
+            "machine_type": "CNC",
+            "department": "Machining",
+            "version": "1.0",
+            "access_level": "CONFIDENTIAL",
+        },
+        files={"file": ("spindle_sop.txt", b"Check spindle bearing temp daily.\n", "text/plain")},
+    )
+    up_txt_code, txt_meta = _asgi_bytes_request(
+        working_app,
+        "POST",
+        "/api/v1/knowledge-base/documents",
+        raw_body=body_txt,
+        headers={"Authorization": f"Bearer {engineer_token}", "Content-Type": ctype_txt},
+    )
+    assert up_txt_code == 201
+    txt_id = txt_meta["id"]
+
+    offline_app = _build_kb_test_app(
+        store,
+        storage_dir,
+        model_router_override=_make_fake_embed_router(reachable=False),
+    )
+    off_code, _ = _asgi_bytes_request(
+        offline_app,
+        "POST",
+        f"/api/v1/knowledge-base/documents/{txt_id}/reindex",
+        headers={"Authorization": f"Bearer {engineer_token}"},
+    )
+    assert off_code == 503
+    txt_doc = next(d for d in store.documents if str(d.id) == txt_id)
+    assert txt_doc.status == DocumentStatus.FAILED.value
+    assert txt_doc.chunk_count == 0
+
+    # Concurrent indexing check -> 409 Conflict
+    txt_doc.status = DocumentStatus.INDEXING.value
+    conflict_code, _ = _asgi_bytes_request(
+        working_app,
+        "POST",
+        f"/api/v1/knowledge-base/documents/{txt_id}/reindex",
+        headers={"Authorization": f"Bearer {engineer_token}"},
+    )
+    assert conflict_code == 409
+    assert any(a.action == "KB_DOCUMENT_REINDEX_CONFLICT" for a in store.audit_logs)
+
+    # Restore FAILED and retry with live mock router -> 200 INDEXED
+    txt_doc.status = DocumentStatus.FAILED.value
+    retry_code, retry_payload = _asgi_bytes_request(
+        working_app,
+        "POST",
+        f"/api/v1/knowledge-base/documents/{txt_id}/reindex",
+        headers={"Authorization": f"Bearer {engineer_token}"},
+    )
+    assert retry_code == 200
+    assert retry_payload["status"] == DocumentStatus.INDEXED.value
+    assert retry_payload["chunk_count"] >= 1
+    assert txt_doc.error_message is None
+
+    # 3. DB failure during chunk persistence rolls back safely & keeps previously committed chunks
+    class _FailingChunkCommitSession(_KBFakeSession):
+        def __init__(self, test_store: _KBTestStore) -> None:
+            super().__init__(test_store)
+            self._armed = True
+
+        def commit(self) -> None:
+            if self._armed and any(
+                isinstance(o, DocumentChunk) for o in self._pending + self._flushed
+            ):
+                self._armed = False
+                raise RuntimeError("Simulated DB failure postgresql://user:secret@db/x")
+            super().commit()
+
+    db_fail_app = _build_kb_test_app(
+        store,
+        storage_dir,
+        session_override=_FailingChunkCommitSession(store),
+    )
+    db_fail_code, db_fail_payload = _asgi_bytes_request(
+        db_fail_app,
+        "POST",
+        f"/api/v1/knowledge-base/documents/{txt_id}/reindex",
+        headers={"Authorization": f"Bearer {engineer_token}"},
+    )
+    assert db_fail_code == 500
+    assert "postgresql://" not in json.dumps(db_fail_payload)
+    assert txt_doc.status == DocumentStatus.FAILED.value
+    assert (
+        len([c for c in store.chunks if str(c.document_id) == txt_id])
+        == retry_payload["chunk_count"]
+    )

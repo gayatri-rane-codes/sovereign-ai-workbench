@@ -97,3 +97,18 @@ class DocumentDeleteResponse(BaseModel):
     original_filename: str
     machine_id: str
     status: str = "DELETED"
+
+
+class DocumentIndexResponse(BaseModel):
+    """Sanitized result returned after completing local Knowledge Base document indexing."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: uuid.UUID
+    original_filename: str
+    machine_id: str
+    status: DocumentStatus
+    chunk_count: int = Field(..., ge=0)
+    embedding_model: str
+    embedding_dimensions: int = Field(..., ge=1)
+    updated_at: datetime

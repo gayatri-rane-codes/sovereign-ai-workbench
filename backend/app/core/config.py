@@ -65,9 +65,12 @@ class Settings(BaseSettings):
     AGENT_MAX_ITERATIONS: int = Field(default=5, ge=1, le=5)
     AGENT_TOOL_TIMEOUT_SECONDS: int = Field(default=15, ge=1, le=120)
 
-    # Document ingestion
+    # Document ingestion & local RAG chunking/embedding
     MAX_UPLOAD_SIZE_MB: int = Field(default=25, ge=1, le=200)
     DOCUMENT_STORAGE_PATH: str = "./storage/documents"
+    RAG_CHUNK_SIZE_CHARS: int = Field(default=1000, ge=200, le=8000)
+    RAG_CHUNK_OVERLAP_CHARS: int = Field(default=150, ge=0, le=2000)
+    RAG_EMBEDDING_BATCH_SIZE: int = Field(default=32, ge=1, le=256)
 
     # Logging
     LOG_LEVEL: str = "INFO"
@@ -127,6 +130,10 @@ class Settings(BaseSettings):
         if hostname in forbidden_hosts:
             raise ValueError("External cloud AI API endpoints are prohibited.")
         self.OLLAMA_BASE_URL = cleaned.rstrip("/")
+        if self.RAG_CHUNK_OVERLAP_CHARS >= self.RAG_CHUNK_SIZE_CHARS:
+            raise ValueError(
+                "RAG_CHUNK_OVERLAP_CHARS must be strictly less than RAG_CHUNK_SIZE_CHARS."
+            )
         return self
 
     @property
