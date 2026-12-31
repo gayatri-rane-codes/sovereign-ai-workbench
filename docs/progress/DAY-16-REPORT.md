@@ -78,7 +78,7 @@
 - Live test `test_live_kb_upload_extract_chunk_embed_postgres_and_ollama` generated genuine 768-dimensional non-zero float vectors via `nomic-embed-text:latest` for PDF (`page_number` 1 & 3 preserved across blank page 2), DOCX, and CSV, stored them in PostgreSQL `document_chunks`, re-indexed cleanly without duplicates, and verified cascading deletion.
 
 ## 10. Git Commit & Remote Push Verification
-- Implementation commit: `<PENDING_IMPL_SHA>` (`feat(kb): implement local extraction, chunking, and Ollama pgvector indexing`) — recorded in follow-up state-sync commit & verified with `git ls-remote origin refs/heads/main`.
+- Implementation commit: `1e91cecf7f103634564c69bc61d187e46b307a74` (`feat(kb): implement local extraction, chunking, and Ollama pgvector indexing`) — recorded in follow-up state-sync commit & pushed/verified with `git ls-remote origin refs/heads/main`.
 
 ## 11. Remaining Limitations (Scheduled for Days 17–21)
 - Permission-aware `pgvector` cosine similarity search, citation formatting, and wiring `_tool_search_knowledge_base` to live retrieval are scheduled for Phase 3 Days 3–4 (`P3-D3`–`P3-D4`).
