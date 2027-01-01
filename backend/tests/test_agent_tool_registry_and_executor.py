@@ -24,6 +24,7 @@ from app.models.enums import FaultScenario, UserRole
 from app.models.operations import MaintenanceRecord
 from app.simulator import inject_fault_scenario
 from tests.test_auth_api import _drive_coro
+from tests.test_knowledge_base_upload import _make_fake_embed_router
 from tests.test_simulator_and_telemetry_api import _seed_actor, _SimFakeSession, _SimTestStore
 
 
@@ -197,7 +198,12 @@ def test_all_nine_tools_execute_with_structured_outputs(
         ),
         target_machine_id="PRESS-001",
     )
-    ctx = ToolExecutionContext(db=db, current_user=engineer, target_machine_id="CNC-001")
+    ctx = ToolExecutionContext(
+        db=db,
+        current_user=engineer,
+        target_machine_id="CNC-001",
+        model_router=_make_fake_embed_router(),
+    )
 
     # Empty asset telemetry gives UNKNOWN health cleanly
     r_unknown_health = _drive_coro(
@@ -250,7 +256,7 @@ def test_all_nine_tools_execute_with_structured_outputs(
     assert results["get_maintenance_history"]["total"] == 1
     assert results["get_machine_health"]["health_state"] == "CRITICAL"
 
-    # Tool 9: search_knowledge_base returns honest NOT_IMPLEMENTED response
+    # Tool 9: search_knowledge_base executes live retrieval returning empty results on clean store
     r_kb = _drive_coro(
         executor.execute(
             "search_knowledge_base",
@@ -258,10 +264,14 @@ def test_all_nine_tools_execute_with_structured_outputs(
             ctx,
         )
     )
-    assert r_kb.status == ToolExecutionStatus.NOT_IMPLEMENTED
+    assert r_kb.status == ToolExecutionStatus.SUCCESS
     assert r_kb.error is None
+    assert r_kb.is_simulated is False
+    assert r_kb.data_origin == "LOCAL_KNOWLEDGE_BASE"
     assert r_kb.data is not None
-    assert r_kb.data["implemented"] is False
+    assert r_kb.data["implemented"] is True
+    assert r_kb.data["machine_id"] == "CNC-001"
+    assert r_kb.data["total_results"] == 0
     assert r_kb.data["results"] == []
 
 

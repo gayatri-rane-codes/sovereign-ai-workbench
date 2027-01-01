@@ -238,6 +238,10 @@ def summarize_tool_result(result: ToolExecutionResult) -> str:
             f"health_state={overall} active_alerts={alerts_count}"
         )
 
+    if result.tool_name == "search_knowledge_base":
+        total = int(data.get("total_results", len(data.get("results") or [])))
+        return f"status=SUCCESS machine={machine_id} kb_matches={total}"
+
     return f"status=SUCCESS machine={machine_id}"
 
 
@@ -388,7 +392,7 @@ def _build_incomplete_report(
         ]
     if not rag_notes:
         rag_notes = [
-            "No knowledge base citations retrieved; RAG document indexing is not yet implemented."
+            "No knowledge base citations were recorded during this incomplete planning run."
         ]
     successful_tools = sum(
         1 for trace in traces if trace.status == ToolExecutionStatus.SUCCESS.value
@@ -413,7 +417,7 @@ def _build_incomplete_report(
             "before final synthesis.",
             "All telemetry and operational records originate from the simulated diagnostic "
             "environment (is_simulated=true).",
-            "Knowledge base document search is not yet available in Phase 2.",
+            "Diagnostic planning stopped before completing final report synthesis.",
         ],
     )
 
@@ -703,3 +707,20 @@ class BoundedReActPlanner:
             observed_facts.append(
                 f"Asset {machine_id} health_state={health_state} active_alerts={alerts_count}."
             )
+        elif tool_result.tool_name == "search_knowledge_base":
+            results = data.get("results") or []
+            if not results:
+                rag_notes.append(
+                    f"Knowledge base search for {machine_id} returned zero authorized matches."
+                )
+            else:
+                for hit in results:
+                    citation = hit.get("citation") or {}
+                    fname = citation.get("filename", "unknown")
+                    page = citation.get("page_number")
+                    ver = citation.get("version", "unknown")
+                    page_desc = f"page {page}" if page is not None else "page n/a"
+                    rag_notes.append(
+                        f"{fname} (v{ver}, {page_desc}, machine={citation.get('machine_id')}, "
+                        f"chunk={citation.get('chunk_index')})"
+                    )

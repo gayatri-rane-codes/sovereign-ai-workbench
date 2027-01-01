@@ -20,8 +20,12 @@ from app.agent.schemas import (
 )
 from app.agent.security import sanitize_untrusted_text
 from app.agent.tools import AssetNotFoundError, create_default_tool_registry
+from app.ai import ModelRouter
 from app.core.config import Settings
 from app.core.rbac import Capability, get_authorized_machine_ids, has_capability
+from app.knowledge_base.embeddings import DocumentEmbeddingError
+from app.knowledge_base.retrieval import KnowledgeBaseSearchValidationError
+from app.knowledge_base.service import DocumentAuthorizationError
 from app.models.asset import Asset
 from app.models.enums import UserRole
 from app.models.user import User, UserMachineScope
@@ -40,6 +44,8 @@ class ToolExecutionContext:
     session_id: uuid.UUID | None = None
     timeout_seconds: float | None = None
     commit_audit: bool = True
+    model_router: ModelRouter | None = None
+    settings: Settings | None = None
 
 
 async def _run_with_optional_event_loop_timeout(
@@ -359,8 +365,13 @@ class ToolExecutor:
 
         # 5. Execute read-only handler safely and record immutable AuditLog outcome.
         try:
+            handler_coro = (
+                definition.handler(context, validated_args)
+                if definition.accepts_context
+                else definition.handler(context.db, validated_args)
+            )
             output = await _run_with_optional_event_loop_timeout(
-                definition.handler(context.db, validated_args),
+                handler_coro,
                 timeout_seconds=effective_timeout,
             )
             duration_ms = round((time.perf_counter() - started) * 1000.0, 2)
@@ -385,6 +396,78 @@ class ToolExecutor:
                 execution_time_ms=duration_ms,
                 is_simulated=output.is_simulated,
                 data_origin=output.data_origin,
+            )
+        except DocumentAuthorizationError:
+            duration_ms = round((time.perf_counter() - started) * 1000.0, 2)
+            _audit_tool_event(
+                context,
+                action="AGENT_TOOL_EXECUTION_DENIED",
+                resource_type="agent_tool",
+                resource_id=definition.name,
+                outcome="DENIED",
+                metadata={
+                    "reason": "document_authorization_denied",
+                    "target_machine_id": locked_machine_id,
+                    "user_role": current_user.role,
+                    "duration_ms": duration_ms,
+                },
+            )
+            return ToolExecutionResult(
+                tool_name=definition.name,
+                status=ToolExecutionStatus.REJECTED,
+                data=None,
+                error="Access to requested Knowledge Base scope is denied.",
+                execution_time_ms=duration_ms,
+                is_simulated=None,
+                data_origin=None,
+            )
+        except KnowledgeBaseSearchValidationError as exc:
+            duration_ms = round((time.perf_counter() - started) * 1000.0, 2)
+            _audit_tool_event(
+                context,
+                action="AGENT_TOOL_EXECUTED",
+                resource_type="agent_tool",
+                resource_id=definition.name,
+                outcome=ToolExecutionStatus.VALIDATION_ERROR.value,
+                metadata={
+                    "target_machine_id": locked_machine_id,
+                    "user_role": current_user.role,
+                    "error_category": "VALIDATION_ERROR",
+                    "duration_ms": duration_ms,
+                },
+            )
+            return ToolExecutionResult(
+                tool_name=definition.name,
+                status=ToolExecutionStatus.VALIDATION_ERROR,
+                data=None,
+                error=str(exc),
+                execution_time_ms=duration_ms,
+                is_simulated=None,
+                data_origin=None,
+            )
+        except DocumentEmbeddingError as exc:
+            duration_ms = round((time.perf_counter() - started) * 1000.0, 2)
+            _audit_tool_event(
+                context,
+                action="AGENT_TOOL_EXECUTED",
+                resource_type="agent_tool",
+                resource_id=definition.name,
+                outcome=ToolExecutionStatus.ERROR.value,
+                metadata={
+                    "target_machine_id": locked_machine_id,
+                    "user_role": current_user.role,
+                    "error_category": exc.error_code,
+                    "duration_ms": duration_ms,
+                },
+            )
+            return ToolExecutionResult(
+                tool_name=definition.name,
+                status=ToolExecutionStatus.ERROR,
+                data=None,
+                error="Local Knowledge Base embedding retrieval service is unavailable.",
+                execution_time_ms=duration_ms,
+                is_simulated=None,
+                data_origin=None,
             )
         except AssetNotFoundError:
             duration_ms = round((time.perf_counter() - started) * 1000.0, 2)

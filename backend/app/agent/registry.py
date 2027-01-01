@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
 
 from app.agent.schemas import ToolExecutionStatus
 from app.core.rbac import Capability
@@ -35,7 +34,7 @@ class ToolHandlerOutput:
     data_origin: str | None = "SIMULATED"
 
 
-ToolHandler = Callable[[Session, Any], Awaitable[ToolHandlerOutput]]
+ToolHandler = Callable[[Any, Any], Awaitable[ToolHandlerOutput]]
 
 
 class ToolNotAllowedError(KeyError):
@@ -52,6 +51,7 @@ class ToolDefinition:
     handler: ToolHandler
     read_only: bool = True
     required_capability: Capability = Capability.RUN_AGENTIC_DIAGNOSTICS
+    accepts_context: bool = False
 
     def to_ollama_function(self) -> dict[str, Any]:
         """Export tool specification in Ollama/OpenAI JSON Schema function format."""

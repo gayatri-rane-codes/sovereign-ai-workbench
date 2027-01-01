@@ -18,6 +18,15 @@ from app.knowledge_base.extraction import (
     extract_document_text,
 )
 from app.knowledge_base.normalization import normalize_extracted_text
+from app.knowledge_base.retrieval import (
+    DEFAULT_SEARCH_TOP_K,
+    MAX_SEARCH_TOP_K,
+    AuthorizedSearchScope,
+    KnowledgeBaseSearchValidationError,
+    build_authorized_chunk_search_query,
+    resolve_authorized_search_scope,
+    search_knowledge_base_chunks,
+)
 from app.knowledge_base.service import (
     AssetNotFoundError,
     DocumentAlreadyIndexingError,
@@ -52,7 +61,9 @@ from app.knowledge_base.validation import (
 __all__ = [
     "ALLOWED_MIME_BY_FORMAT",
     "AssetNotFoundError",
+    "AuthorizedSearchScope",
     "ChunkedDocumentSegment",
+    "DEFAULT_SEARCH_TOP_K",
     "DocumentAlreadyIndexingError",
     "DocumentAuthorizationError",
     "DocumentChunkingError",
@@ -67,11 +78,14 @@ __all__ = [
     "ExtractedDocument",
     "ExtractedSection",
     "InvalidDocumentFilenameError",
+    "KnowledgeBaseSearchValidationError",
     "LocalDocumentStorage",
+    "MAX_SEARCH_TOP_K",
     "MalformedDocumentContentError",
     "UnsupportedDocumentFormatError",
     "ValidatedChunkEmbeddings",
     "ValidatedUploadPayload",
+    "build_authorized_chunk_search_query",
     "chunk_extracted_document",
     "compute_sha256_hex",
     "delete_knowledge_document",
@@ -82,6 +96,8 @@ __all__ = [
     "list_accessible_documents",
     "normalize_extracted_text",
     "reindex_knowledge_document",
+    "resolve_authorized_search_scope",
+    "search_knowledge_base_chunks",
     "to_document_response",
     "upload_knowledge_document",
     "validate_embedding_vector",

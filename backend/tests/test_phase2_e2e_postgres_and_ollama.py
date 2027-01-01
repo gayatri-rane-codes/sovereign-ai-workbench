@@ -365,6 +365,8 @@ async def test_phase2_full_lifespan_e2e_with_real_postgres_and_live_ollama() -> 
                         db=tool_db,
                         current_user=bound_eng,
                         target_machine_id="CNC-001",
+                        model_router=app.state.model_router,
+                        settings=app_settings,
                     )
                     from app.agent.planner import summarize_tool_result
 
@@ -378,8 +380,9 @@ async def test_phase2_full_lifespan_e2e_with_real_postgres_and_live_ollama() -> 
                     assert "scenario=OVERHEATING" in summarize_tool_result(r_status)
                     assert "history_readings=10" in summarize_tool_result(r_hist)
                     assert "health_state=CRITICAL" in summarize_tool_result(r_health)
-                    assert r_kb.status == ToolExecutionStatus.NOT_IMPLEMENTED
-                    assert "RAG_NOT_IMPLEMENTED" in summarize_tool_result(r_kb)
+                    assert r_kb.status == ToolExecutionStatus.SUCCESS
+                    assert r_kb.data is not None and r_kb.data["implemented"] is True
+                    assert "kb_matches=0" in summarize_tool_result(r_kb)
             finally:
                 tool_verify_engine.dispose()
     finally:

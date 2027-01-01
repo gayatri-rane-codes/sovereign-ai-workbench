@@ -501,3 +501,22 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Fixed two bugs caught immediately by initial test runs: (1) `AIProviderError` stores message via `str(exc)` rather than `.detail` in `embeddings.py`, and (2) `_KBFakeSession` needed to defer `DocumentChunk` delete until `commit()` to accurately emulate SQLAlchemy rollback during simulated chunk-commit outages.
 - **Decisions:** Enforced atomic `UPDATE documents SET status='INDEXING' ... WHERE status != 'INDEXING'` claim prior to slow local extraction/Ollama calls so concurrent indexing returns `409 Conflict`, replaced chunks cleanly in one transaction, returned truthful HTTP codes (`422` extraction, `503` Ollama/model/embedding failure, `500` storage/DB) while persisting `FAILED` + retained `chunk_count` + redacted `error_message`, and prohibited silent fallback models.
 - **Remaining Work:** Await Phase 3 Day 3 (`P3-D3`) authorization (`1e91cecf7f103634564c69bc61d187e46b307a74` + follow-up doc sync committed and pushed to `origin/main`).
+
+---
+
+## 2027-01-01 — Session 20: Phase 3 — Day 3 / Overall Day 17 (Permission-Aware RAG Retrieval, Citations & Agent Search Integration)
+
+### Entry 1 — SQL `ADR-008` Cosine Retrieval, Deterministic Citations, `search_knowledge_base` Agent Wiring & `/api/v1/knowledge-base/search`
+- **Task Attempted:** Implement complete Phase 3 Day 3 (`P3-D3`) semantic retrieval pipeline with server-derived `ADR-008` + machine-scope SQL filtering prior to `pgvector` `<=>` ranking, deterministic citations (`filename`, `page_number`, `version`, `machine_id`, IDs), live `search_knowledge_base` agent tool integration, and shared `POST /api/v1/knowledge-base/search` endpoint.
+- **Changes Made:** Created `backend/app/knowledge_base/retrieval.py`, `backend/tests/test_knowledge_base_retrieval.py`, and `docs/progress/DAY-17-REPORT.md`; updated `backend/app/schemas/knowledge_base.py`, `backend/app/knowledge_base/__init__.py`, `backend/app/agent/{registry,executor,tools,planner}.py`, `backend/app/services/diagnostic_service.py`, `backend/app/api/routes/knowledge_base.py`, `backend/tests/{test_knowledge_base_upload,test_knowledge_base_postgres_integration,test_agent_tool_registry_and_executor,test_agent_tools_postgres_integration,test_rbac_tool_execution_and_isolation,test_react_planner_and_sessions,test_phase2_e2e_postgres_and_ollama}.py`, `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `106 files already formatted`.
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) -> **100 passed, 17 deselected in 15.93s**.
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 14 PostgreSQL tests, and 8 live Ollama checks including live PDF/DOCX/CSV/TXT/MD SQL permission-aware semantic retrieval & `search_knowledge_base` agent E2E) -> **117 passed, 0 failed, 0 skipped in 117.76s**.
+  - `.\.venv\Scripts\alembic.exe current` (`0003_knowledge_base_documents (head)`) & `alembic check` (`No new upgrade operations detected.`).
+  - `psql` (`sovereign_workbench`) -> `assets_count=5`, `docs_count=0`, `chunks_count=0`, `audits_count=0`.
+  - Secret scan `0` matches; `.env`, `backend\.venv`, `storage/` ignored.
+- **Results:** Every `P3-D3` requirement implemented and verified end-to-end against PostgreSQL 16 + `pgvector(768)` and live Ollama `nomic-embed-text:latest` without prematurely starting Day 19 grounded diagnostic synthesis or frontend work.
+- **Errors:** Caught and fixed a tuple element typo in `build_authorized_chunk_search_query` and cleaned 17 Ruff E501/F401 warnings prior to final `100` (sandboxed) and `117` (unfiltered host) passing runs.
+- **Decisions:** Enforced `ADR-008` classification ceiling, department match, machine scope subquery (`UserMachineScope` -> `Asset`), and `INDEXED` status directly in SQL prior to `<=>` ordering and `LIMIT`, added `accepts_context=True` on `ToolDefinition` so `_tool_search_knowledge_base` receives trusted `current_user`, locked `target_machine_id`, and `model_router`, sanitized document excerpts via `sanitize_untrusted_text`, and logged `kb_matches=<N>` only in diagnostic trace summaries.
+- **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 3 Day 4 (`P3-D4`) authorization.

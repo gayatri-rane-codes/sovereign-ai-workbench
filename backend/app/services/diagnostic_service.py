@@ -70,6 +70,8 @@ async def create_and_run_diagnostic_session(
             current_user=current_user,
             target_machine_id=asset.asset_id,
             session_id=session_row.id,
+            model_router=model_router,
+            settings=settings,
         ),
     )
 

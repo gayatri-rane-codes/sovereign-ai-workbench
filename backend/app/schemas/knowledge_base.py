@@ -112,3 +112,83 @@ class DocumentIndexResponse(BaseModel):
     embedding_model: str
     embedding_dimensions: int = Field(..., ge=1)
     updated_at: datetime
+
+
+class DocumentCitation(BaseModel):
+    """Deterministic source citation metadata linked to a retrieved Knowledge Base chunk."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: uuid.UUID
+    chunk_id: uuid.UUID
+    chunk_index: int = Field(..., ge=0)
+    filename: str
+    page_number: int | None = None
+    version: str
+    machine_id: str
+    machine_type: str
+    department: str
+    access_level: DocumentClassification
+    file_format: DocumentFormat
+
+
+class SemanticSearchHit(BaseModel):
+    """Retrieved document excerpt cleanly separated from citation metadata and relevance score."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    excerpt: str
+    relevance_score: float = Field(..., ge=-1.0, le=1.0)
+    cosine_distance: float = Field(..., ge=0.0, le=2.0)
+    citation: DocumentCitation
+
+
+class SemanticSearchRequest(BaseModel):
+    """Validated natural-language semantic search request for local RAG retrieval."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(..., min_length=2, max_length=500)
+    machine_id: MachineIdStr | None = None
+    machine_type: str | None = Field(default=None, min_length=1, max_length=64)
+    top_k: int = Field(default=5, ge=1, le=20)
+
+    @field_validator("query")
+    @classmethod
+    def check_query_non_blank(cls, value: str) -> str:
+        """Normalize whitespace and reject empty or under-length queries."""
+        cleaned = " ".join(value.split()).strip()
+        if len(cleaned) < 2:
+            raise ValueError("query must contain at least 2 non-whitespace characters.")
+        return cleaned
+
+    @field_validator("machine_id")
+    @classmethod
+    def check_optional_machine_id(cls, value: str | None) -> str | None:
+        """Validate optional machine_id filter when provided."""
+        if value is None:
+            return None
+        return _validate_machine_id(value)
+
+    @field_validator("machine_type")
+    @classmethod
+    def check_optional_machine_type(cls, value: str | None) -> str | None:
+        """Normalize optional machine_type filter and reject blank strings."""
+        if value is None:
+            return None
+        return _clean_required_text(value, field_name="machine_type")
+
+
+class SemanticSearchResponse(BaseModel):
+    """Permission-filtered semantic search response with citations and local model metadata."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query: str
+    machine_id_filter: str | None = None
+    machine_type_filter: str | None = None
+    top_k: int = Field(..., ge=1, le=20)
+    total_results: int = Field(..., ge=0)
+    embedding_model: str
+    embedding_dimensions: int = Field(..., ge=1)
+    results: list[SemanticSearchHit]

@@ -19,6 +19,10 @@ from app.db.session import get_db_dep
 from app.knowledge_base.chunking import DocumentChunkingError
 from app.knowledge_base.embeddings import DocumentEmbeddingError
 from app.knowledge_base.extraction import DocumentExtractionError
+from app.knowledge_base.retrieval import (
+    KnowledgeBaseSearchValidationError,
+    search_knowledge_base_chunks,
+)
 from app.knowledge_base.service import (
     AssetNotFoundError,
     DocumentAlreadyIndexingError,
@@ -42,6 +46,8 @@ from app.schemas.knowledge_base import (
     DocumentListResponse,
     DocumentMetadataInput,
     DocumentResponse,
+    SemanticSearchRequest,
+    SemanticSearchResponse,
 )
 from app.services.audit_service import record_audit_event
 
@@ -470,3 +476,70 @@ async def delete_kb_document(
             detail="Requested Knowledge Base document was not found.",
         )
     return deleted
+
+
+@router.post(
+    "/search",
+    response_model=SemanticSearchResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def semantic_search_kb_documents(
+    payload: SemanticSearchRequest,
+    request: Request,
+    current_user: User = Depends(_require_kb_reader),
+    db: Session = Depends(get_db_dep),
+    model_router: ModelRouter = Depends(get_model_router_dep),
+) -> SemanticSearchResponse:
+    """Execute permission-aware local pgvector semantic search with deterministic citations."""
+    try:
+        return await search_knowledge_base_chunks(
+            db,
+            current_user=current_user,
+            model_router=model_router,
+            query=payload.query,
+            machine_id=payload.machine_id,
+            machine_type=payload.machine_type,
+            top_k=payload.top_k,
+            request_path=request.url.path,
+            commit_audit=True,
+        )
+    except DocumentAuthorizationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
+    except KnowledgeBaseSearchValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+    except DocumentEmbeddingError as exc:
+        record_audit_event(
+            db,
+            action="KB_SEMANTIC_SEARCH_FAILED",
+            resource_type="knowledge_base",
+            resource_id=payload.machine_id or "AUTHORIZED_SCOPE",
+            user_id=current_user.id,
+            outcome="ERROR",
+            metadata={"error_code": exc.error_code, "path": request.url.path},
+            commit=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=exc.detail,
+        ) from exc
+    except DocumentPersistenceError as exc:
+        record_audit_event(
+            db,
+            action="KB_SEMANTIC_SEARCH_FAILED",
+            resource_type="knowledge_base",
+            resource_id=payload.machine_id or "AUTHORIZED_SCOPE",
+            user_id=current_user.id,
+            outcome="ERROR",
+            metadata={"error_code": "DB_RETRIEVAL_ERROR", "path": request.url.path},
+            commit=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(exc),
+        ) from exc

@@ -1,9 +1,9 @@
 # PROJECT_STATE.md
 
-- **Current Phase:** Phase 3 — RAG & Application Integration (`IN PROGRESS`, Day 16 complete)
-- **Current Day:** Day 16 of 30 (`COMPLETED AND VERIFIED` — `P3-D2`)
-- **Current Task:** Local document text extraction (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`), technical normalization, configurable chunking, live `nomic-embed-text:latest` `768`-dim embedding validation, atomic `DocumentChunk` PostgreSQL persistence, and `POST /api/v1/knowledge-base/documents/{document_id}/reindex`
-- **Current Implementation Status:** Phase 1 (Days 01–07), Phase 2 (Days 08–14), and Phase 3 Days 01–02 (Days 15–16) are COMPLETED AND VERIFIED against PostgreSQL 16 + `pgvector(768)` and local Ollama (`112 passed, 0 failed, 0 skipped`, `ruff` clean, `alembic check` clean at `0003_knowledge_base_documents`). Ready for Phase 3 Day 3 (Day 17) permission-aware RAG retrieval authorization.
+- **Current Phase:** Phase 3 — RAG & Application Integration (`IN PROGRESS`, Day 17 complete)
+- **Current Day:** Day 17 of 30 (`COMPLETED AND VERIFIED` — `P3-D3`)
+- **Current Task:** Permission-aware `pgvector` cosine retrieval (`ADR-008` SQL filters), deterministic citations (`filename`, `page_number`, `version`, `machine_id`), live `search_knowledge_base` agent tool integration, and `POST /api/v1/knowledge-base/search` endpoint
+- **Current Implementation Status:** Phase 1 (Days 01–07), Phase 2 (Days 08–14), and Phase 3 Days 01–03 (Days 15–17) are COMPLETED AND VERIFIED against PostgreSQL 16 + `pgvector(768)` and local Ollama (`117 passed, 0 failed, 0 skipped`, `ruff` clean, `alembic check` clean at `0003_knowledge_base_documents`). Ready for Phase 3 Day 4 (Day 18/19) grounded diagnostic synthesis.
 
 ## Subtasks Status
 
@@ -31,9 +31,11 @@
 - [x] Phase 2 Day 7 (Day 14) — Agent Integration, Automated Security Testing & Phase 2 Completion Review: Aligned `summarize_tool_result` & `_collect_factual_metadata` keys in `planner.py` with `tools.py`, verified full real-lifespan FastAPI + PostgreSQL + live Ollama `qwen2.5:3b` E2E workflow (`test_phase2_e2e_postgres_and_ollama.py`), passed all `94` unfiltered pytest tests (`0 failed, 0 skipped`), and completed formal Phase 2 review (`DAY-14-REPORT.md`)
 - [x] Phase 3 Day 1 (Day 15) — Knowledge Base Architecture & Secure Document Upload/Management APIs: Implemented `Document` and `DocumentChunk` (`Vector(768)`) ORM models, `0003_knowledge_base_documents` migration, strict upload validator (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`), SHA-256 deduplication, opaque `LocalDocumentStorage` with orphan & mid-write cleanup, RBAC/`ADR-008` upload/list/detail/delete endpoints + re-index gate, and unit/PostgreSQL tests (`104 passed, 0 failed, 0 skipped`)
 - [x] Phase 3 Day 2 (Day 16) — Extraction, Normalization, Chunking & Local Ollama `pgvector(768)` Indexing: Implemented local text extractors (all 5 formats, PDF page numbers, DOCX tables+paragraphs, CSV headers/quotes, BOM UTF-8, encrypted/blank-PDF rejection), normalization, configurable boundary-aware chunker, `ModelRouter` + `nomic-embed-text:latest` 768-dim finite validation, atomic `UPLOADED -> INDEXING -> INDEXED / FAILED` indexing & retry on `POST .../reindex`, and unit + PostgreSQL + live Ollama E2E tests (`112 passed, 0 failed, 0 skipped`, Ruff & Alembic clean)
+- [x] Phase 3 Day 3 (Day 17) — Permission-Aware `pgvector` Retrieval, Citations & Live Agent Search Wiring: Implemented `search_knowledge_base_chunks` + SQL `ADR-008`/machine-scope/status predicates before `<=>` cosine ordering & `LIMIT`, deterministic `DocumentCitation` payloads, `POST /api/v1/knowledge-base/search`, and wired `_tool_search_knowledge_base` with untrusted-content sanitization (`117 passed, 0 failed, 0 skipped`, Ruff & Alembic clean)
 
 ### Incomplete Subtasks
-- [ ] Phase 3 Day 3 (Day 17 of 30): Permission-aware `pgvector` semantic retrieval (`ADR-008` SQL filters) and citation formatting (awaiting Day 17 authorization)
+- [ ] Phase 3 Day 4 (Day 18/19 of 30): Grounded 7-section diagnostic synthesis uniting measured telemetry and retrieved KB citations (`P3-D4`)
+- [ ] Phase 3 Days 20–21: React/Vite/Tailwind SCADA console (`frontend/`)
 
 ## Workspace & Module State
 
@@ -54,7 +56,7 @@
   - `backend/app/simulator/` (`__init__.py`, `profiles.py`, `generator.py`, `service.py`)
   - `backend/app/ai/` (`__init__.py`, `exceptions.py`, `schemas.py`, `interfaces.py`, `ollama_provider.py`, `evaluation.py`, `router.py`)
   - `backend/app/agent/` (`__init__.py`, `schemas.py`, `registry.py`, `tools.py`, `executor.py`, `planner.py`, `security.py`)
-  - `backend/app/knowledge_base/` (`__init__.py`, `validation.py`, `storage.py`, `normalization.py`, `extraction.py`, `chunking.py`, `embeddings.py`, `service.py`)
+  - `backend/app/knowledge_base/` (`__init__.py`, `validation.py`, `storage.py`, `normalization.py`, `extraction.py`, `chunking.py`, `embeddings.py`, `retrieval.py`, `service.py`)
   - `backend/app/services/diagnostic_service.py` (`create_and_run_diagnostic_session`, `get_diagnostic_session`)
   - `backend/app/schemas/health.py`, `telemetry.py`, `system.py`, `diagnostic.py`, `knowledge_base.py` (`HealthResponse`, `DatabaseHealthResponse`, telemetry/alert/event/fault, system health/sovereignty, 7-section `DiagnosticReport`, and Knowledge Base upload/metadata schemas)
   - `backend/app/api/routes/health.py` (`/health`, `/health/db`)
@@ -218,7 +220,12 @@
 - `backend/tests/test_knowledge_base_indexing.py`
 - `docs/progress/DAY-16-REPORT.md`
 
-### Files Modified (Day 2–Day 16)
+### Files Created (Day 17)
+- `backend/app/knowledge_base/retrieval.py`
+- `backend/tests/test_knowledge_base_retrieval.py`
+- `docs/progress/DAY-17-REPORT.md`
+
+### Files Modified (Day 2–Day 17)
 - `backend/app/agent/` (`__init__.py`, `executor.py`, `planner.py` — Day 13 prompt-injection wrappers, output schema checks & sanitization; Day 14 trace-summary & factual metadata key alignment; Day 12 RBAC & machine lock enforcement)
 - `backend/app/services/diagnostic_service.py` (Day 12 bound context & Day 13 `AGENT_PROMPT_INJECTION_SANITIZED` auditing)
 - `backend/app/models/enums.py` & `backend/app/models/__init__.py` (Day 11 `DiagnosticSession` / `DiagnosticTrace` exports)
@@ -242,33 +249,33 @@
 - `NEXT_ACTIONS.md`
 
 ### Files Still Pending
-- Local RAG semantic retrieval & agent citations (`backend/app/knowledge_base/` & `backend/app/agent/tools.py` — Phase 3 Days 17–19)
+- Grounded 7-section diagnostic synthesis uniting telemetry & RAG citations (Phase 3 `P3-D4` / Day 19)
 - Frontend SCADA console (`frontend/` — Phase 3 Days 20–21)
 
 ## Verification & Test Status
 
 - **Tests Executed:**
-  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandboxed unit & ASGI tests): **96 passed, 16 deselected in 15.51s**
-  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 13 PostgreSQL integration tests, and 7 live local Ollama checks including real PDF/DOCX/CSV indexing E2E): **112 passed, 0 failed, 0 skipped in 114.85s**
-  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic`: **All checks passed!** (`0` errors, `104 files already formatted`)
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandboxed unit & ASGI tests): **100 passed, 17 deselected in 15.93s**
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 14 PostgreSQL integration tests, and 8 live local Ollama checks including real SQL `pgvector` semantic retrieval & live `search_knowledge_base` tool E2E): **117 passed, 0 failed, 0 skipped in 117.76s**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic`: **All checks passed!** (`0` errors, `106 files already formatted`)
   - `.\.venv\Scripts\alembic.exe current` & `alembic check`: **PASS** (`0003_knowledge_base_documents (head)`, `No new upgrade operations detected.`)
   - `sovereign_workbench` integrity check: `assets=5`, `documents=0`, `document_chunks=0`, `users=0`, `audit_logs=0`
   - Secret scan (`Select-String`) & `.gitignore` check: **PASS** (`0` secrets; `.env`, `backend/.venv`, and `storage/` ignored)
 - **Known Limitations / Warnings:**
-  - Semantic retrieval, citation formatting, and live `search_knowledge_base` wiring are scheduled for Phase 3 Days 17–18 (`_tool_search_knowledge_base` remains `NOT_IMPLEMENTED`).
+  - Grounded 7-section diagnostic synthesis refinement (`P3-D4` / Day 19) and frontend SCADA UI (`P3-D5`–`P3-D6` / Days 20–21) remain pending subsequent development days.
   - `MultimodalVisionProvider` and `OCRProvider` remain unimplemented (`is_implemented = False`) per `ADR-002`; scanned PDFs without extractable text fail cleanly with `NO_EXTRACTABLE_TEXT`.
   - `/system/sovereignty` reports `air_gapped_verified = False` until physical/firewall zero-egress verification is executed in Phase 4 (Day 26).
   - Docker Desktop `docker_data.vhdx` remains on `C:\` vs `E:\`.
-- **Current Blockers:** None blocking Phase 3 Day 3 (Day 17) start once authorized.
+- **Current Blockers:** None blocking Phase 3 Day 4 (`P3-D4`) start once authorized.
 
 ## Git State
 
-- **Last Successful Git Commit:** `1e91cecf7f103634564c69bc61d187e46b307a74` (`feat(kb): implement local extraction, chunking, and Ollama pgvector indexing`), followed by Day 16 state-sync commit
-- **Last Successful Git Push:** Synced `main` with `origin/main` after Day 16 completion
+- **Last Successful Git Commit:** Pending Day 17 commit (`origin/main` previously synced at `466c0533c72613c2bb085637c624e3ecf5f4dad5`)
+- **Last Successful Git Push:** Pending Day 17 push
 
 ## Exact Next Action
 
-Commit & push Phase 3 Day 2 (`P3-D2`), then await project-owner authorization to begin **Phase 3 — Day 3 (Day 17 of 30): Permission-Aware `pgvector` Retrieval, Citations & Agent Search Wiring**.
+Await project-owner authorization to begin **Phase 3 — Day 4 (`P3-D4` / Grounded Diagnostic Synthesis)**.
 
 ## Runtime Prerequisites (Phase 2)
 

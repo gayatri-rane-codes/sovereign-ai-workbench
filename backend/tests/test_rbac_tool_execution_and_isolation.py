@@ -23,6 +23,7 @@ from app.core.security import create_access_token
 from app.models.enums import FaultScenario, UserRole
 from app.simulator import inject_fault_scenario
 from tests.test_auth_api import _asgi_request, _drive_coro
+from tests.test_knowledge_base_upload import _make_fake_embed_router
 from tests.test_react_planner_and_sessions import (
     _build_diag_test_app,
     _complete_report_json,
@@ -182,6 +183,7 @@ def test_llm_cannot_override_machine_id_or_bypass_user_machine_scope(
         current_user=both_machines_eng,
         target_machine_id="CNC-001",
         session_id=session_uuid,
+        model_router=_make_fake_embed_router(),
     )
     for tool_name, args in (
         ("get_machine_status", {"machine_id": "PRESS-001"}),
@@ -207,8 +209,9 @@ def test_llm_cannot_override_machine_id_or_bypass_user_machine_scope(
             locked_ctx_eng,
         )
     )
-    assert r_kb_omitted.status == ToolExecutionStatus.NOT_IMPLEMENTED
+    assert r_kb_omitted.status == ToolExecutionStatus.SUCCESS
     assert r_kb_omitted.data is not None
+    assert r_kb_omitted.data["implemented"] is True
     assert r_kb_omitted.data["machine_id"] == "CNC-001"
 
     override_audits = [

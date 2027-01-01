@@ -30,6 +30,7 @@ from app.models.enums import FaultScenario, UserRole
 from app.models.operations import MaintenanceRecord
 from app.models.user import User
 from app.simulator import inject_fault_scenario
+from tests.test_knowledge_base_upload import _make_fake_embed_router
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 TEMP_DB_NAME = "sovereign_workbench_agent_tools_test"
@@ -114,6 +115,7 @@ def test_nine_tools_against_postgresql_and_real_asyncio_timeout() -> None:
                         db=read_db,
                         current_user=bound_engineer,
                         target_machine_id="CNC-001",
+                        model_router=_make_fake_embed_router(),
                     )
 
                     r_status = await executor.execute(
@@ -170,8 +172,9 @@ def test_nine_tools_against_postgresql_and_real_asyncio_timeout() -> None:
                 assert r_maint.data["total"] == 1
                 assert r_health.data["health_state"] == "CRITICAL"
 
-                assert r_kb.status == ToolExecutionStatus.NOT_IMPLEMENTED
-                assert r_kb.data is not None and r_kb.data["implemented"] is False
+                assert r_kb.status == ToolExecutionStatus.SUCCESS
+                assert r_kb.data is not None and r_kb.data["implemented"] is True
+                assert r_kb.data["results"] == []
 
                 # Genuine asyncio.wait_for timeout preemption check
                 async def _slow_handler(_db: Any, _args: Any) -> ToolHandlerOutput:

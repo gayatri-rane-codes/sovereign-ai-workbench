@@ -387,6 +387,53 @@ class _KBFakeSession:
             return sorted(docs, key=lambda d: (d.created_at, str(d.id)), reverse=True)
         return []
 
+    def execute_kb_semantic_search(
+        self,
+        *,
+        query_embedding: list[float],
+        scope: Any,
+        machine_id: str | None,
+        machine_type: str | None,
+        top_k: int,
+    ) -> list[tuple[DocumentChunk, Document, float]]:
+        """In-memory pgvector cosine-distance & ADR-008 SQL-filter emulator for ASGI tests."""
+        import math
+
+        docs_by_id = {d.id: d for d in self.store.documents}
+
+        def _cosine_distance(a: list[float], b: list[float]) -> float:
+            dot = sum(x * y for x, y in zip(a, b, strict=True))
+            na = math.sqrt(sum(x * x for x in a))
+            nb = math.sqrt(sum(y * y for y in b))
+            if na <= 0.0 or nb <= 0.0:
+                return 1.0
+            return max(0.0, min(2.0, 1.0 - (dot / (na * nb))))
+
+        matches: list[tuple[DocumentChunk, Document, float]] = []
+        for chunk in self.store.chunks:
+            doc = docs_by_id.get(chunk.document_id)
+            if doc is None or doc.status != DocumentStatus.INDEXED.value or chunk.embedding is None:
+                continue
+            if not scope.is_admin:
+                if doc.access_level not in scope.allowed_classifications:
+                    continue
+                if doc.access_level in {"INTERNAL", "CONFIDENTIAL"}:
+                    if doc.department.strip() != scope.user_department:
+                        continue
+                if scope.authorized_machine_ids is None or (
+                    doc.machine_id not in scope.authorized_machine_ids
+                ):
+                    continue
+            if machine_id is not None and doc.machine_id != machine_id:
+                continue
+            if machine_type is not None and doc.machine_type != machine_type:
+                continue
+            dist = _cosine_distance(query_embedding, chunk.embedding)
+            matches.append((chunk, doc, dist))
+
+        matches.sort(key=lambda item: (item[2], str(item[1].id), item[0].chunk_index))
+        return matches[:top_k]
+
 
 def _seed_actor(
     store: _KBTestStore,

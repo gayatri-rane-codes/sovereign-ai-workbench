@@ -28,6 +28,7 @@ from app.models.diagnostic import DiagnosticSession, DiagnosticTrace
 from app.models.enums import DiagnosticSessionStatus, FaultScenario, UserRole
 from app.simulator import DATA_ORIGIN_SIMULATED, inject_fault_scenario
 from tests.test_auth_api import _asgi_request, _drive_coro
+from tests.test_knowledge_base_upload import _make_fake_embed_router
 from tests.test_simulator_and_telemetry_api import _seed_actor, _SimFakeSession, _SimTestStore
 
 
@@ -235,6 +236,7 @@ def test_planner_multi_tool_diagnostic_flow_and_zero_cot_leakage(
                 db=db,  # type: ignore[arg-type]
                 current_user=seeder,
                 target_machine_id="CNC-001",
+                model_router=_make_fake_embed_router(),
             ),
         )
     )
@@ -249,8 +251,9 @@ def test_planner_multi_tool_diagnostic_flow_and_zero_cot_leakage(
         "search_knowledge_base",
     ]
     assert outcome.traces[0].status == "SUCCESS"
-    assert outcome.traces[2].status == "NOT_IMPLEMENTED"
-    assert outcome.traces[2].error_category == "RAG_NOT_IMPLEMENTED"
+    assert outcome.traces[2].status == "SUCCESS"
+    assert outcome.traces[2].error_category is None
+    assert "kb_matches=0" in outcome.traces[2].result_summary
     assert outcome.final_report is not None
     assert outcome.final_report.confidence == "MEDIUM"
 
@@ -669,6 +672,7 @@ def test_trace_summaries_match_actual_tool_payload_keys(
         db=db,  # type: ignore[arg-type]
         current_user=eng,
         target_machine_id="CNC-001",
+        model_router=_make_fake_embed_router(),
     )
 
     s_status = summarize_tool_result(_drive_coro(executor.execute("get_machine_status", {}, ctx)))
@@ -691,4 +695,4 @@ def test_trace_summaries_match_actual_tool_payload_keys(
     assert "machine_events=1" in s_events
     assert "error_logs=1" in s_errors
     assert "health_state=CRITICAL" in s_health and "active_alerts=1" in s_health
-    assert "RAG_NOT_IMPLEMENTED" in s_kb
+    assert "kb_matches=0" in s_kb

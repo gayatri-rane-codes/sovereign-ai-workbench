@@ -1,5 +1,7 @@
 """Implementations of the nine allowlisted read-only industrial diagnostic tools."""
 
+from typing import Any
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -16,7 +18,11 @@ from app.agent.schemas import (
     SearchKnowledgeBaseInput,
     ToolExecutionStatus,
 )
+from app.agent.security import sanitize_untrusted_text
+from app.ai import ModelRouter
+from app.core.config import get_settings
 from app.core.rbac import Capability
+from app.knowledge_base.retrieval import search_knowledge_base_chunks
 from app.models.asset import Asset
 from app.models.enums import AlertStatus, SensorType, SeverityLevel
 from app.simulator import (
@@ -369,25 +375,60 @@ async def _tool_get_machine_health(
 
 
 async def _tool_search_knowledge_base(
-    _db: Session,
+    context: Any,
     args: SearchKnowledgeBaseInput,
 ) -> ToolHandlerOutput:
+    """Execute permission-aware local Knowledge Base retrieval locked to target_machine_id."""
+    if context.current_user is None or not context.target_machine_id:
+        raise ValueError("Authenticated user and bound target_machine_id are required.")
+
+    locked_machine_id = str(context.target_machine_id).strip().upper()
+    settings = getattr(context, "settings", None) or get_settings()
+    model_router = getattr(context, "model_router", None) or ModelRouter.from_settings(settings)
+
+    search_response = await search_knowledge_base_chunks(
+        context.db,
+        current_user=context.current_user,
+        model_router=model_router,
+        query=args.query,
+        machine_id=locked_machine_id,
+        top_k=args.top_k,
+        request_path="agent_tool:search_knowledge_base",
+        commit_audit=bool(getattr(context, "commit_audit", True)),
+    )
+
+    formatted_results: list[dict[str, Any]] = []
+    any_flagged = False
+    for hit in search_response.results:
+        sanitized_excerpt = sanitize_untrusted_text(hit.excerpt, max_length=1500)
+        if sanitized_excerpt.flagged:
+            any_flagged = True
+        citation_data = hit.citation.model_dump(mode="json")
+        formatted_results.append(
+            {
+                "excerpt": sanitized_excerpt.cleaned_text,
+                "untrusted_content": True,
+                "relevance_score": hit.relevance_score,
+                "cosine_distance": hit.cosine_distance,
+                "citation": citation_data,
+            }
+        )
+
     return ToolHandlerOutput(
         data={
-            "implemented": False,
-            "scheduled_phase": "Phase 3 (Days 15-18)",
-            "query": args.query,
-            "machine_id": args.machine_id,
-            "top_k": args.top_k,
-            "results": [],
-            "message": (
-                "Local RAG knowledge base search is not yet implemented in Phase 2 Day 3; "
-                "document ingestion and pgvector retrieval are scheduled for Phase 3."
-            ),
+            "implemented": True,
+            "query": search_response.query,
+            "machine_id": locked_machine_id,
+            "top_k": search_response.top_k,
+            "total_results": search_response.total_results,
+            "embedding_model": search_response.embedding_model,
+            "embedding_dimensions": search_response.embedding_dimensions,
+            "untrusted_content_sanitized": any_flagged,
+            "results": formatted_results,
         },
-        status=ToolExecutionStatus.NOT_IMPLEMENTED,
-        is_simulated=None,
-        data_origin=None,
+        status=ToolExecutionStatus.SUCCESS,
+        is_simulated=False,
+        data_origin="LOCAL_KNOWLEDGE_BASE",
     )
 
 
@@ -461,11 +502,14 @@ def create_default_tool_registry() -> ToolRegistry:
         ),
         ToolDefinition(
             name="search_knowledge_base",
-            description="Reserved read-only knowledge base search interface (Phase 3 RAG).",
+            description=(
+                "Search authorized indexed Knowledge Base documents with deterministic citations."
+            ),
             args_schema=SearchKnowledgeBaseInput,
             handler=_tool_search_knowledge_base,
             read_only=True,
             required_capability=Capability.SEARCH_KNOWLEDGE_BASE,
+            accepts_context=True,
         ),
     )
     for definition in definitions:
