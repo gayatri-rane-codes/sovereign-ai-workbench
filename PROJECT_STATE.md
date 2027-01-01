@@ -270,8 +270,8 @@
 
 ## Git State
 
-- **Last Successful Git Commit:** Pending Day 17 commit (`origin/main` previously synced at `466c0533c72613c2bb085637c624e3ecf5f4dad5`)
-- **Last Successful Git Push:** Pending Day 17 push
+- **Last Successful Git Commit:** `ecb84aa87318302d6aa991cb82736c69e1d87594` (`feat(rag): implement permission-aware pgvector search, citations, and agent tool`), followed by Day 17 state-sync commit
+- **Last Successful Git Push:** Synced `main` with `origin/main` after Day 17 completion
 
 ## Exact Next Action
 

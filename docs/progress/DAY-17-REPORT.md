@@ -89,4 +89,4 @@ Implement Phase 3 Day 3 (`P3-D3`): permission-aware `pgvector` cosine-distance s
 - No blocking technical issues remain for starting `P3-D4` (grounded diagnostic synthesis).
 
 ## 12. Git Commit & Push Verification
-- Implementation commit: `<PENDING_IMPL_SHA>` (`feat(rag): implement permission-aware pgvector search, citations, and agent tool`) — recorded in follow-up state-sync commit & verified against `origin/main` via `git ls-remote origin refs/heads/main`.
+- Implementation commit: `ecb84aa87318302d6aa991cb82736c69e1d87594` (`feat(rag): implement permission-aware pgvector search, citations, and agent tool`) — recorded in follow-up state-sync commit & verified against `origin/main` via `git ls-remote origin refs/heads/main`.
