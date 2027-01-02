@@ -98,7 +98,7 @@ Preserved the authoritative `ADR-005` seven-section `DiagnosticReport` schema (`
 - `MultimodalVisionProvider` and `OCRProvider` remain inactive (`is_implemented = False`).
 
 ## 19. Git Commit Hashes
-- Implementation commit: `<PENDING_IMPL_SHA>` (`feat(agent): implement grounded seven-section diagnostic synthesis`) — recorded in follow-up state-sync commit.
+- Implementation commit: `b276bfb9f090c67d124d4ce20dbda33a17e2ea75` (`feat(agent): implement grounded seven-section diagnostic synthesis`) — recorded in follow-up state-sync commit.
 
 ## 20. Remote Push Verification
 - Verified against `origin/main` via `git ls-remote origin refs/heads/main`.
