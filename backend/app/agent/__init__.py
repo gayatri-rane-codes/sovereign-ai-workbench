@@ -34,12 +34,23 @@ from app.agent.security import (
     wrap_untrusted_tool_observation,
     wrap_untrusted_user_query,
 )
+from app.agent.synthesizer import (
+    DiagnosticEvidenceBundle,
+    EvidenceCollector,
+    GroundedDiagnosticSynthesizer,
+    MalformedSynthesisOutputError,
+    VerifiedCitation,
+    VerifiedSensorReading,
+    enforce_evidence_grounding,
+)
 from app.agent.tools import AssetNotFoundError, create_default_tool_registry
 
 __all__ = [
     "APPROVED_READ_ONLY_TOOLS",
     "AssetNotFoundError",
     "BoundedReActPlanner",
+    "DiagnosticEvidenceBundle",
+    "EvidenceCollector",
     "GetActiveAlertsInput",
     "GetErrorLogsInput",
     "GetLatestSensorDataInput",
@@ -48,7 +59,9 @@ __all__ = [
     "GetMachineStatusInput",
     "GetMaintenanceHistoryInput",
     "GetSensorHistoryInput",
+    "GroundedDiagnosticSynthesizer",
     "MAX_ITERATIONS",
+    "MalformedSynthesisOutputError",
     "PlannerExecutionResult",
     "SafeTraceRecord",
     "SanitizationResult",
@@ -61,7 +74,10 @@ __all__ = [
     "ToolHandlerOutput",
     "ToolNotAllowedError",
     "ToolRegistry",
+    "VerifiedCitation",
+    "VerifiedSensorReading",
     "create_default_tool_registry",
+    "enforce_evidence_grounding",
     "sanitize_untrusted_data",
     "sanitize_untrusted_text",
     "wrap_untrusted_tool_observation",

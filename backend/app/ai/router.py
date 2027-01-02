@@ -113,6 +113,12 @@ class ModelRouter:
         """Return shallow copy of registered task routes."""
         return dict(self._routes)
 
+    def has_route(self, task: AITaskType) -> bool:
+        """Return True if `task` is explicitly registered and locally routable."""
+        if task in {AITaskType.OCR, AITaskType.IMAGE_UNDERSTANDING}:
+            return False
+        return task in self._routes
+
     def resolve_route(self, task: AITaskType) -> ModelRoute:
         """Resolve configured local route for `task` or fail cleanly."""
         if task in {AITaskType.OCR, AITaskType.IMAGE_UNDERSTANDING}:

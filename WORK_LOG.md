@@ -520,3 +520,22 @@ Chronological engineering log of actual tasks attempted, changes made, checks ex
 - **Errors:** Caught and fixed a tuple element typo in `build_authorized_chunk_search_query` and cleaned 17 Ruff E501/F401 warnings prior to final `100` (sandboxed) and `117` (unfiltered host) passing runs.
 - **Decisions:** Enforced `ADR-008` classification ceiling, department match, machine scope subquery (`UserMachineScope` -> `Asset`), and `INDEXED` status directly in SQL prior to `<=>` ordering and `LIMIT`, added `accepts_context=True` on `ToolDefinition` so `_tool_search_knowledge_base` receives trusted `current_user`, locked `target_machine_id`, and `model_router`, sanitized document excerpts via `sanitize_untrusted_text`, and logged `kb_matches=<N>` only in diagnostic trace summaries.
 - **Remaining Work:** Await Phase 3 Day 4 (`P3-D4`) authorization (`ecb84aa87318302d6aa991cb82736c69e1d87594` + follow-up doc sync committed and pushed to `origin/main`).
+
+---
+
+## 2027-01-02 — Session 21: Phase 3 — Day 4 / Overall Day 18 (Grounded Diagnostic Synthesis)
+
+### Entry 1 — Evidence Collector, `REPORT_SYNTHESIS` Orchestrator, Anti-Hallucination & Calibrated Confidence
+- **Task Attempted:** Implement complete Phase 3 Day 4 (`P3-D4`) grounded seven-section diagnostic synthesis uniting live/simulated telemetry and permission-authorized P3-D3 Knowledge Base citations, with deterministic anti-hallucination guardrails, advisory-only action bounds, and confidence calibration.
+- **Changes Made:** Created `backend/app/agent/synthesizer.py`, `backend/tests/test_grounded_diagnostic_synthesis.py`, and `docs/progress/DAY-18-REPORT.md`; updated `backend/app/ai/router.py`, `backend/app/agent/{planner,__init__}.py`, `backend/tests/test_knowledge_base_postgres_integration.py`, `PROJECT_STATE.md`, `WORK_LOG.md`, and `NEXT_ACTIONS.md`.
+- **Commands / Checks Executed:**
+  - `.\.venv\Scripts\ruff.exe check app tests alembic` & `ruff format --check app tests alembic` -> `All checks passed!`, `108 files already formatted`.
+  - `.\.venv\Scripts\pytest.exe -m "not postgres and not ollama" -v` (sandbox) -> **104 passed, 18 deselected in 16.21s**.
+  - `.\.venv\Scripts\pytest.exe -v` (full unfiltered host suite across unit, ASGI, 15 PostgreSQL tests, and 9 live Ollama checks including live `qwen2.5:3b` + `nomic-embed-text:latest` + PostgreSQL grounded synthesis E2E) -> **122 passed, 0 failed, 0 skipped in 138.01s**.
+  - `.\.venv\Scripts\alembic.exe current` (`0003_knowledge_base_documents (head)`) & `alembic check` (`No new upgrade operations detected.`).
+  - `psql` (`sovereign_workbench`) -> `assets_count=5`, `docs_count=0`, `chunks_count=0`, `diag_sessions_count=0`, `audits_count=0`.
+  - Secret scan `0` matches; `.env`, `backend\.venv`, `storage/` ignored.
+- **Results:** Every `P3-D4` requirement completed and verified end-to-end against PostgreSQL 16 + `pgvector(768)` and live Ollama `qwen2.5:3b` without starting Day 20 frontend work.
+- **Errors:** Fixed two issues discovered during test execution: (1) MRO & sync-vs-async dependency override in `_CombinedKBDiagStore`/`_CombinedKBDiagFakeSession`, and (2) deduplicating concise LLM sensor echoes and duplicate `chunk_id` citations against canonical provenance lines + simplifying empty missing-evidence block text discovered during live `qwen2.5:3b` run.
+- **Decisions:** Routed final synthesis through `AITaskType.REPORT_SYNTHESIS` cleanly when registered in `ModelRouter`, enforced deterministic `enforce_evidence_grounding` across all completed and `MAX_ITERATIONS=5` reports, calibrated `HIGH`/`MEDIUM`/`LOW` confidence strictly by verified telemetry & KB completeness, and propagated `untrusted_content_sanitized` from `search_knowledge_base` into `AuditLog` (`AGENT_PROMPT_INJECTION_SANITIZED`).
+- **Remaining Work:** Commit, push to `origin/main`, verify remote SHA, and await Phase 3 Day 5 (`P3-D5` / Day 20 frontend) authorization.
